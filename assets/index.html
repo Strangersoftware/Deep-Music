@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deep Music</title>
+<style>
+/* Tema oscuro (por defecto) */
+:root{--bg:#121212;--panel:#1e1e1e;--linea:#2a2a2a;--texto:#eee;--suave:#999;--acento:#e0343e;--error:#e0343e;--ctl:#2a2a2a;--lcd-a:#c9e8f7;--lcd-b:#8fc5e4;--lcd-txt:#0c2a3d;--lcd-track:rgba(12,42,61,.18)}
+/* Tema claro */
+body.claro{--bg:#f2f2f4;--panel:#ffffff;--linea:#d8d8de;--texto:#1a1a1a;--suave:#666;--acento:#d9531e;--error:#d9531e;--ctl:#e4e4ea;--lcd-a:#2a4d7a;--lcd-b:#1e3a5f;--lcd-txt:#bfe3ff;--lcd-track:rgba(191,227,255,.22)}
+/* Tema intermedio: amarillo y café con pantalla negativa */
+body.intermedio{--bg:#fbd23c;--panel:#f5c52c;--linea:#e2ad1c;--texto:#2a1f14;--suave:#5e4a2c;--acento:#2a1f14;--error:#2a1f14;--ctl:#f2c02a;--lcd-a:#0f1012;--lcd-b:#050506;--lcd-txt:#d9dce2;--lcd-track:rgba(217,220,226,.22)}
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--texto);display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;border-bottom:1px solid var(--linea)}
+h1{font-size:18px;margin:0}
+button{font:inherit;color:var(--texto);background:var(--ctl);border:0;border-radius:10px;cursor:pointer}
+button:active{opacity:.7}
+.acciones-cab{display:flex;gap:12px;align-items:center}
+
+/* Botones redondos de la cabecera: mismo fondo plano que los controles */
+.circulo{width:34px;height:34px;min-width:34px;padding:0;margin:0;border-radius:50%;background:var(--ctl);border:0;box-shadow:none;color:var(--texto);font-size:17px;font-weight:bold;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.circulo:active{transform:scale(.94);opacity:1}
+#btnLimpiar{font-size:14px}
+#btnTema svg{width:18px;height:18px;display:block;fill:currentColor}
+
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0}
+#lista{list-style:none;margin:0;padding:0}
+#lista li{overflow:hidden;border-bottom:1px solid var(--linea)}
+#lista li .info{display:block;padding:12px 16px;touch-action:pan-y;background:var(--bg);position:relative}
+#lista li.activa .nombre{color:var(--acento)}
+#lista li .info.moviendo{background:var(--panel);box-shadow:0 8px 20px rgba(0,0,0,.45);opacity:.95;z-index:2}
+body.intermedio #lista li.activa .info{background:var(--lcd-a)}
+body.intermedio #lista li.activa .nombre{color:var(--lcd-txt)}
+body.intermedio #lista li.activa .detalle{color:var(--suave)}
+.nombre{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.detalle{font-size:12px;color:var(--suave);margin-top:3px}
+.vacio{padding:40px 20px;text-align:center;color:var(--suave);line-height:1.5}
+
+footer{background:var(--panel);border-top:1px solid var(--linea);padding:12px 14px calc(env(safe-area-inset-bottom) + 12px)}
+
+/* Pantalla LCD */
+.lcd{background:linear-gradient(180deg,var(--lcd-a),var(--lcd-b));border:3px solid #3a3a3a;border-radius:6px;padding:16px 12px 10px;color:var(--lcd-txt);box-shadow:inset 0 0 14px rgba(0,40,70,.35),inset 0 0 0 1px rgba(255,255,255,.4);font-family:"Courier New",Courier,monospace}
+.lcd-fila{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:bold;letter-spacing:1px;margin-bottom:8px}
+#btnEq{background:transparent;color:var(--lcd-txt);font:inherit;font-size:10px;font-weight:bold;letter-spacing:1px;padding:1px 6px;border-radius:4px;border:1px solid var(--lcd-txt);line-height:1.2;transform:translateY(-3px)}
+#btnEq.activa{color:var(--lcd-txt)}
+.eq{height:70px;display:flex;align-items:flex-end;justify-content:space-between;gap:3px;margin:14px 0 8px;padding:0 2px}
+.eq.oculto{display:none}
+.eq i{flex:1;height:100%;background:var(--lcd-txt);border-radius:1px;transform:scaleY(.12);transform-origin:bottom;opacity:.9;transition:transform .3s}
+.eq.sonando i{transition:none;animation:ecualizar var(--dur) ease-in-out infinite alternate;animation-delay:var(--ret)}
+@keyframes ecualizar{from{transform:scaleY(.12)}to{transform:scaleY(var(--max))}}
+
+#barra{position:relative;height:10px;background:var(--lcd-track);border-radius:2px;cursor:pointer;overflow:hidden;touch-action:none}
+#barra::before{content:"";position:absolute;left:0;right:0;top:0;bottom:-12px}
+#progreso{height:100%;width:0;background:var(--lcd-txt)}
+
+.lcd-nombre{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;font-size:13px;font-weight:bold}
+#lcdNombre{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#lcdTiempo{white-space:nowrap;letter-spacing:.5px}
+#lcdFormato{text-align:center;font-size:11px;font-weight:bold;letter-spacing:.5px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Controles */
+.controles{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px}
+.ctl{border-radius:10px;padding:0;height:52px;flex:1;font-size:12px;font-weight:bold;letter-spacing:.5px;line-height:1.2}
+.ctl.activa{color:var(--lcd-b)}
+body.intermedio .ctl.activa{color:var(--acento)}
+.simbolo{font-size:20px;line-height:1}
+#playPausa{flex:0 0 76px;height:76px;border-radius:50%;background:var(--acento);color:#fff;font-size:26px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center}
+.pausa{display:inline-flex;gap:6px;align-items:center;justify-content:center}
+.pausa i{display:block;width:7px;height:24px;background:#fff;border-radius:2px}
+
+/* Diálogo de confirmación */
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:10;padding:20px}
+#dlg.abierto{display:flex}
+.dlg-caja{background:var(--panel);border:1px solid var(--linea);border-radius:14px;width:100%;max-width:270px;padding:16px 16px 12px;text-align:center}
+.dlg-titulo{font-size:12px;font-weight:bold;letter-spacing:1px;color:var(--suave);margin-bottom:8px}
+.dlg-nombre{font-size:14px;margin-bottom:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dlg-botones{display:flex;gap:8px}
+.dlg-botones button{flex:1;height:40px;font-size:13px;font-weight:bold;letter-spacing:.5px}
+#dlgNo{background:var(--ctl);color:var(--texto)}
+#dlgSi{background:var(--acento);color:#fff}
+
+#aviso{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 210px);background:var(--error);color:#fff;padding:12px;border-radius:10px;font-size:14px;display:none;text-align:center;z-index:5}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Deep Music</h1>
+  <div class="acciones-cab">
+    <button id="btnTema" class="circulo" aria-label="Cambiar tema"></button>
+    <button id="btnLimpiar" class="circulo" aria-label="Borrar toda la lista">✕</button>
+    <div id="btnAgregar" class="circulo" role="button" aria-label="Agregar canciones">+</div>
+  </div>
+</header>
+
+<main>
+  <ul id="lista"></ul>
+  <div id="vacio" class="vacio" style="display:none">
+    Aún no hay música.<br>Toca «+» para elegir canciones de tu teléfono.
+  </div>
+</main>
+
+<footer>
+  <div class="lcd">
+    <div class="lcd-fila"><span id="lcdEstado">STOP</span><button id="btnEq">EQ ON</button><span id="lcdNum">--/--</span></div>
+
+    <div id="eq" class="eq"></div>
+
+    <div id="barra"><div id="progreso"></div></div>
+
+    <div class="lcd-nombre">
+      <span id="lcdNombre">SIN CANCIONES</span>
+      <span id="lcdTiempo">0:00 / 0:00</span>
+    </div>
+
+    <div id="lcdFormato"></div>
+  </div>
+
+  <div class="controles">
+    <button class="ctl" id="modo">REP<br>OFF</button>
+    <button class="ctl simbolo" id="anterior">⏮</button>
+    <button class="ctl" id="playPausa">▶</button>
+    <button class="ctl simbolo" id="siguiente">⏭</button>
+    <button class="ctl" id="aleatorio">SHUF<br>OFF</button>
+  </div>
+</footer>
+
+<div id="dlg">
+  <div class="dlg-caja">
+    <div class="dlg-titulo" id="dlgTitulo"></div>
+    <div class="dlg-nombre" id="dlgNombre"></div>
+    <div class="dlg-botones">
+      <button id="dlgNo">CANCELAR</button>
+      <button id="dlgSi">BORRAR</button>
+    </div>
+  </div>
+</div>
+
+<div id="aviso"></div>
+
+<script>
+const ICONO_PLAY = '▶';
+const ICONO_PAUSA = '<span class="pausa"><i></i><i></i></span>';
+const UMBRAL_BORRAR = 110;
+const PULSO_ARRASTRE = 450;   // ms para activar el modo de mover
+const MODOS = ['OFF', 'ALL', 'ONE'];
+
+let pistas = [];
+let estado = { playing: false, index: -1, position: 0, duration: 0, repeat: 0, shuffle: false, info: null };
+let arrastrandoBarra = false;
+let ultimoPlaying = null, ultimoRepeat = null, ultimoShuffle = null;
+let temaActual = 'oscuro';
+
+const $ = id => document.getElementById(id);
+const lista = $('lista'), vacio = $('vacio'), eq = $('eq'), barra = $('barra'), progreso = $('progreso');
+const lcdEstado = $('lcdEstado'), lcdNum = $('lcdNum'), lcdNombre = $('lcdNombre');
+const lcdTiempo = $('lcdTiempo'), lcdFormato = $('lcdFormato');
+const btnPlay = $('playPausa'), btnModo = $('modo'), btnAleat = $('aleatorio');
+const btnLimpiar = $('btnLimpiar'), btnAgregar = $('btnAgregar'), btnEq = $('btnEq'), btnTema = $('btnTema');
+
+/* Puente con la parte nativa (Android). En un navegador no hace nada. */
+function nativo(nombre, ...args) {
+  if (window.Android && typeof Android[nombre] === 'function') Android[nombre](...args);
+}
+
+/* Ecualizador: barras con valores aleatorios para que se vean naturales */
+for (let k = 0; k < 20; k++) {
+  const b = document.createElement('i');
+  b.style.setProperty('--dur', (0.25 + Math.random() * 0.55).toFixed(2) + 's');
+  b.style.setProperty('--ret', (-Math.random()).toFixed(2) + 's');
+  b.style.setProperty('--max', (0.35 + Math.random() * 0.65).toFixed(2));
+  eq.appendChild(b);
+}
+
+/* ---------- Utilidades ---------- */
+
+function fmt(s) {
+  if (!isFinite(s) || s < 0) return '0:00';
+  const m = Math.floor(s / 60), r = Math.floor(s % 60);
+  return m + ':' + String(r).padStart(2, '0');
+}
+
+function mostrarAviso(texto) {
+  const a = $('aviso');
+  a.textContent = texto;
+  a.style.display = 'block';
+  clearTimeout(mostrarAviso.t);
+  mostrarAviso.t = setTimeout(() => a.style.display = 'none', 3500);
+}
+
+function textoFormato(info, duracion) {
+  if (!info) return '';
+  const SIN_PERDIDA = ['FLAC', 'WAV', 'AIFF', 'ALAC'];
+  const partes = [info.formato];
+  if (info.sr) partes.push((info.sr / 1000).toString() + ' kHz');
+  if (SIN_PERDIDA.includes(info.formato)) {
+    if (info.bits) partes.push(info.bits + ' bits');
+  } else if (duracion > 0 && info.tamano) {
+    partes.push(Math.round(info.tamano * 8 / duracion / 1000) + ' kbps');
+  }
+  return partes.join('  |  ');
+}
+
+/* Diálogo propio de la app. Resuelve true si confirman, false si cancelan */
+function pedirConfirmacion(titulo, texto) {
+  return new Promise(res => {
+    $('dlgTitulo').textContent = titulo;
+    $('dlgNombre').textContent = texto;
+    $('dlg').classList.add('abierto');
+    const cerrar = ok => {
+      $('dlg').classList.remove('abierto');
+      $('dlgSi').onclick = null;
+      $('dlgNo').onclick = null;
+      $('dlg').onclick = null;
+      res(ok);
+    };
+    $('dlgSi').onclick = () => cerrar(true);
+    $('dlgNo').onclick = () => cerrar(false);
+    $('dlg').onclick = e => { if (e.target.id === 'dlg') cerrar(false); };
+  });
+}
+
+/* ---------- Estado que llega desde Android (cada cuarto de segundo) ---------- */
+
+window.onNativeState = e => {
+  estado = e;
+  lcdNombre.textContent = e.nombre ? e.nombre.toUpperCase() : (pistas.length ? '' : 'SIN CANCIONES');
+  if (!arrastrandoBarra) {
+    progreso.style.width = (e.duration > 0 ? e.position / e.duration * 100 : 0) + '%';
+    lcdTiempo.textContent = fmt(e.position) + ' / ' + fmt(e.duration);
+  }
+  eq.classList.toggle('sonando', e.playing);
+  lcdEstado.textContent = e.playing ? 'PLAY' : (e.index >= 0 ? 'PAUSE' : 'STOP');
+  lcdFormato.textContent = textoFormato(e.info, e.duration);
+  lcdNum.textContent = e.index >= 0
+    ? (e.index + 1) + '/' + pistas.length
+    : '--/' + String(pistas.length).padStart(2, '0');
+
+  // Solo se cambia el HTML de los botones si cambió su estado (así los toques no se pierden)
+  if (e.playing !== ultimoPlaying) {
+    btnPlay.innerHTML = e.playing ? ICONO_PAUSA : ICONO_PLAY;
+    ultimoPlaying = e.playing;
+  }
+  if (e.repeat !== ultimoRepeat) {
+    btnModo.innerHTML = 'REP<br>' + MODOS[e.repeat];
+    btnModo.classList.toggle('activa', e.repeat > 0);
+    ultimoRepeat = e.repeat;
+  }
+  if (e.shuffle !== ultimoShuffle) {
+    btnAleat.innerHTML = 'SHUF<br>' + (e.shuffle ? 'ON' : 'OFF');
+    btnAleat.classList.toggle('activa', e.shuffle);
+    ultimoShuffle = e.shuffle;
+  }
+  lista.querySelectorAll('li').forEach((li, k) => li.classList.toggle('activa', k === e.index));
+};
+
+/* Lista completa que llega desde Android (al cargar, agregar, borrar, mover) */
+window.onLibrary = d => {
+  pistas = d.pistas;
+  pintarLista();
+  lcdNum.textContent = d.indice >= 0
+    ? (d.indice + 1) + '/' + pistas.length
+    : '--/' + String(pistas.length).padStart(2, '0');
+};
+
+/* ---------- Lista ---------- */
+
+function pintarLista() {
+  lista.innerHTML = '';
+  vacio.style.display = pistas.length ? 'none' : 'block';
+
+  pistas.forEach((p, i) => {
+    const li = document.createElement('li');
+    if (i === estado.index) li.classList.add('activa');
+
+    const info = document.createElement('div');
+    info.className = 'info';
+
+    const nombre = document.createElement('div');
+    nombre.className = 'nombre';
+    nombre.textContent = String(i + 1).padStart(2, '0') + '. ' + p.nombre;
+
+    const detalle = document.createElement('div');
+    detalle.className = 'detalle';
+    detalle.textContent = (p.tamano / 1048576).toFixed(1) + ' MB';
+
+    info.append(nombre, detalle);
+    li.appendChild(info);
+    lista.appendChild(li);
+
+    info.onclick = () => { if (!info.dataset.arrastrado) nativo('reproducir', i); };
+    gestosPista(info, p);
+  });
+}
+
+/* Índice de la canción sobre la que está el dedo (según la posición vertical) */
+function indiceEnY(y) {
+  const items = [...lista.children];
+  for (let k = 0; k < items.length; k++) {
+    const r = items[k].getBoundingClientRect();
+    if (y < r.top + r.height / 2) return k;
+  }
+  return items.length - 1;
+}
+
+/* Gestos de cada canción:
+   - Deslizar de izquierda a derecha: borrar.
+   - Mantener presionada y arrastrar arriba o abajo: cambiar de lugar. */
+function gestosPista(el, p) {
+  let x0 = 0, y0 = 0, dx = 0, activo = false, moviendo = false, pulso = null, desde = -1, hacia = -1;
+
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  // Mientras se mueve una canción, la lista no debe desplazarse
+  el.addEventListener('touchmove', e => { if (moviendo) e.preventDefault(); }, { passive: false });
+
+  el.addEventListener('pointerdown', e => {
+    activo = true;
+    moviendo = false;
+    dx = 0;
+    x0 = e.clientX;
+    y0 = e.clientY;
+    el.dataset.arrastrado = '';
+    el.style.transition = 'none';
+    el.setPointerCapture(e.pointerId);
+    pulso = setTimeout(() => {
+      if (!activo) return;
+      moviendo = true;
+      desde = pistas.findIndex(x => x.id === p.id);
+      hacia = desde;
+      el.dataset.arrastrado = '1';
+      el.style.touchAction = 'none';
+      el.parentElement.style.overflow = 'visible';
+      el.classList.add('moviendo');
+      if (navigator.vibrate) navigator.vibrate(25);
+    }, PULSO_ARRASTRE);
+  });
+
+  el.addEventListener('pointermove', e => {
+    if (!activo) return;
+    const mx = e.clientX - x0, my = e.clientY - y0;
+    if (moviendo) {
+      el.style.transform = 'translateY(' + my + 'px)';
+      hacia = indiceEnY(e.clientY);
+      return;
+    }
+    // Movimiento antes del pulso: es un deslizamiento normal
+    if (Math.abs(mx) > 8 || Math.abs(my) > 8) clearTimeout(pulso);
+    dx = Math.max(0, mx);
+    if (dx > 6) el.dataset.arrastrado = '1';
+    el.style.transform = 'translateX(' + dx + 'px)';
+  });
+
+  const terminar = () => {
+    if (!activo) return;
+    activo = false;
+    clearTimeout(pulso);
+    el.style.touchAction = '';
+    el.classList.remove('moviendo');
+    el.parentElement.style.overflow = '';
+    el.style.transition = 'transform .2s ease';
+
+    if (moviendo) {
+      moviendo = false;
+      el.style.transform = 'translateX(0)';
+      if (hacia >= 0 && desde >= 0 && hacia !== desde) nativo('mover', desde, hacia);
+      setTimeout(() => { el.dataset.arrastrado = ''; }, 50);
+      return;
+    }
+
+    if (dx > UMBRAL_BORRAR) {
+      el.style.transform = 'translateX(100%)';
+      pedirConfirmacion('¿BORRAR CANCIÓN?', p.nombre).then(ok => {
+        if (ok) nativo('borrar', p.id);
+        else el.style.transform = 'translateX(0)';
+      });
+    } else {
+      el.style.transform = 'translateX(0)';
+    }
+    setTimeout(() => { el.dataset.arrastrado = ''; }, 50);
+  };
+
+  el.addEventListener('pointerup', terminar);
+  el.addEventListener('pointercancel', terminar);
+}
+
+/* ---------- Controles ---------- */
+
+btnPlay.onclick = () => nativo('playPausa');
+$('anterior').onclick = () => nativo('anterior');
+$('siguiente').onclick = () => nativo('siguiente');
+btnModo.onclick = () => nativo('setRepetir', (estado.repeat + 1) % 3);
+btnAleat.onclick = () => nativo('setAleatorio', !estado.shuffle);
+btnAgregar.onclick = () => nativo('agregar');
+
+btnLimpiar.onclick = async () => {
+  if (!pistas.length) return mostrarAviso('La lista ya está vacía');
+  const texto = pistas.length === 1 ? '1 canción' : pistas.length + ' canciones';
+  const ok = await pedirConfirmacion('¿BORRAR TODA LA LISTA?', texto);
+  if (ok) nativo('limpiar');
+};
+
+/* Barra: tocar o deslizar el dedo para moverse en la canción */
+function fraccionBarra(x) {
+  const rect = barra.getBoundingClientRect();
+  return Math.min(Math.max((x - rect.left) / rect.width, 0), 1);
+}
+
+function pintarPosicionBarra(pct) {
+  const d = estado.duration > 0 ? estado.duration : 0;
+  progreso.style.width = (pct * 100) + '%';
+  lcdTiempo.textContent = fmt(pct * d) + ' / ' + fmt(d);
+}
+
+barra.addEventListener('pointerdown', e => {
+  if (!(estado.duration > 0)) return;
+  arrastrandoBarra = true;
+  barra.setPointerCapture(e.pointerId);
+  pintarPosicionBarra(fraccionBarra(e.clientX));
+});
+barra.addEventListener('pointermove', e => {
+  if (arrastrandoBarra) pintarPosicionBarra(fraccionBarra(e.clientX));
+});
+barra.addEventListener('pointerup', e => {
+  if (!arrastrandoBarra) return;
+  arrastrandoBarra = false;
+  nativo('seek', fraccionBarra(e.clientX) * estado.duration);
+});
+barra.addEventListener('pointercancel', () => { arrastrandoBarra = false; });
+
+/* ---------- Ecualizador ---------- */
+
+function aplicarEq(activo) {
+  eq.classList.toggle('oculto', !activo);
+  btnEq.textContent = activo ? 'EQ ON' : 'EQ OFF';
+  btnEq.classList.toggle('activa', activo);
+  try { localStorage.setItem('mp3usbEq', activo ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
+}
+btnEq.onclick = () => aplicarEq(eq.classList.contains('oculto'));
+
+/* ---------- Tema claro / intermedio / oscuro ---------- */
+
+const ORDEN_TEMAS = ['claro', 'intermedio', 'oscuro'];
+const ICONOS_TEMA = {
+  claro: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>',
+  intermedio: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg>',
+  oscuro: '<svg viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>'
+};
+
+function aplicarTema(tema) {
+  temaActual = tema;
+  document.body.className = tema === 'oscuro' ? '' : tema;
+  btnTema.innerHTML = ICONOS_TEMA[tema];
+  btnTema.setAttribute('aria-label', 'Tema ' + tema + ', cambiar');
+  try { localStorage.setItem('mp3usbTema', tema); } catch (e) { /* sin almacenamiento */ }
+}
+btnTema.onclick = () => aplicarTema(ORDEN_TEMAS[(ORDEN_TEMAS.indexOf(temaActual) + 1) % ORDEN_TEMAS.length]);
+
+/* ---------- Inicio ---------- */
+
+let eqGuardado = null, temaGuardado = null;
+try {
+  eqGuardado = localStorage.getItem('mp3usbEq');
+  temaGuardado = localStorage.getItem('mp3usbTema');
+} catch (e) { /* sin almacenamiento */ }
+aplicarEq(eqGuardado !== '0');
+aplicarTema(ORDEN_TEMAS.includes(temaGuardado) ? temaGuardado : 'oscuro');
+
+nativo('cargar');
+</script>
+</body>
+</html>
