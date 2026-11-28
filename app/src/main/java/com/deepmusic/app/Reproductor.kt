@@ -3,11 +3,8 @@ package com.deepmusic.app
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.media.AudioManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.os.Handler
-import android.os.Looper
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -26,14 +23,7 @@ object Reproductor {
     var envoltorio: Player? = null
 
     private var contexto: Context? = null
-    private var audio: AudioManager? = null
     private var caratulaBytes: ByteArray? = null
-
-    // Reanudación automática tras perder el foco por otra app
-    private val manejador = Handler(Looper.getMainLooper())
-    private var esperando = false
-    private var intentos = 0
-    private const val MAX_INTENTOS = 600   // 600 revisiones de 1 segundo = 10 minutos
 
     var indice = -1
     var repetir = 0          // 0 = apagado, 1 = todas, 2 = una
@@ -42,39 +32,9 @@ object Reproductor {
     /** La pantalla se registra aquí para enterarse de los cambios. */
     var alCambiar: (() -> Unit)? = null
 
-    private val revisar = object : Runnable {
-        override fun run() {
-            val p = player ?: return
-            if (p.isPlaying) {
-                dejarDeEsperar()
-                return
-            }
-            intentos++
-            val otroSuena = audio?.isMusicActive == true
-            if (!otroSuena && p.mediaItemCount > 0) {
-                p.play()   // ExoPlayer pide el foco; si se concede, vuelve a sonar
-            }
-            if (intentos >= MAX_INTENTOS) dejarDeEsperar()
-            else manejador.postDelayed(this, 1000)
-        }
-    }
-
-    private fun esperarParaReanudar() {
-        if (esperando) return
-        esperando = true
-        intentos = 0
-        manejador.postDelayed(revisar, 1000)
-    }
-
-    private fun dejarDeEsperar() {
-        esperando = false
-        manejador.removeCallbacks(revisar)
-    }
-
     fun iniciar(p: ExoPlayer, ctx: Context) {
         player = p
         contexto = ctx.applicationContext
-        audio = ctx.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
         envoltorio = object : ForwardingPlayer(p) {
             override fun getAvailableCommands(): Player.Commands =
@@ -94,19 +54,6 @@ object Reproductor {
         }
 
         p.addListener(object : Player.Listener {
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
-                    // Lo pediste tú (play o pausa): no se reanuda sola
-                    dejarDeEsperar()
-                } else if (!playWhenReady &&
-                    reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
-                ) {
-                    // Otra app tomó el audio: se revisa cada segundo si ya puede volver a sonar
-                    esperarParaReanudar()
-                }
-                notificar()
-            }
-
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) alTerminar()
                 notificar()
@@ -241,7 +188,6 @@ object Reproductor {
         val archivo = pista.archivo(c)
         if (!archivo.exists()) return false
 
-        dejarDeEsperar()
         indice = i
         val item = MediaItem.Builder()
             .setUri(Uri.fromFile(archivo))
@@ -256,7 +202,6 @@ object Reproductor {
 
     fun playPausa() {
         val p = player ?: return
-        dejarDeEsperar()
         if (p.mediaItemCount == 0) {
             if (Biblioteca.pistas.isNotEmpty()) reproducir(if (indice >= 0) indice else 0)
         } else if (p.isPlaying) {
@@ -305,7 +250,6 @@ object Reproductor {
     }
 
     fun detener() {
-        dejarDeEsperar()
         player?.stop()
         player?.clearMediaItems()
         indice = -1
