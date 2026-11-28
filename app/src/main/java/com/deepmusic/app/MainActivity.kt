@@ -7,9 +7,13 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import org.json.JSONArray
@@ -49,6 +53,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Registro.iniciar(this)
+        Registro.anotar("app", "actividad creada")
         Biblioteca.cargar(this)
         startService(Intent(this, PlaybackService::class.java))
         if (Build.VERSION.SDK_INT >= 33) {
@@ -56,10 +62,46 @@ class MainActivity : ComponentActivity() {
         }
 
         web = WebView(this)
-        setContentView(web)
         configurarWeb()
         web.loadUrl("file:///android_asset/index.html")
         Reproductor.alCambiar = { enviarEstado() }
+
+        // Botón temporal para guardar el registro de eventos en Descargas
+        val raiz = FrameLayout(this)
+        raiz.addView(
+            web,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        val boton = Button(this).apply {
+            text = "Registro"
+            textSize = 10f
+            setOnClickListener { compartirRegistro() }
+        }
+        raiz.addView(
+            boton,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.START
+            ).apply {
+                leftMargin = 8
+                bottomMargin = 8
+            }
+        )
+        setContentView(raiz)
+    }
+
+    private fun compartirRegistro() {
+        val nombre = Registro.guardarEnDescargas(this)
+        val mensaje = if (nombre != null) {
+            "Guardado en Descargas: $nombre"
+        } else {
+            "No se pudo guardar el registro"
+        }
+        Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -73,12 +115,19 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Registro.anotar("app", "visible")
         main.post(latido)
     }
 
     override fun onStop() {
+        Registro.anotar("app", "segundo plano")
         main.removeCallbacks(latido)
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        Registro.anotar("app", "actividad destruida")
+        super.onDestroy()
     }
 
     private fun enviarEstado() {
