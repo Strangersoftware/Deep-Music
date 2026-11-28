@@ -13,22 +13,18 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-
-        // true: ExoPlayer maneja el foco de audio (pausa, reanuda y baja el volumen solo)
         val p = ExoPlayer.Builder(this)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(),
-                true
-            )
             .setHandleAudioBecomingNoisy(true)
             .build()
-
+        p.setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                .build(),
+            true
+        )
         Reproductor.iniciar(p, this)
-        sesion = MediaSession.Builder(this, Reproductor.envoltorio ?: p).build()
-        setMediaNotificationProvider(AvisoProvider(this))
+        sesion = MediaSession.Builder(this, p).build()
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = sesion
