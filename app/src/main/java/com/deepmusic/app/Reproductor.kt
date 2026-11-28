@@ -3,6 +3,8 @@ package com.deepmusic.app
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import androidx.media3.common.ForwardingPlayer
@@ -23,6 +25,9 @@ object Reproductor {
     var envoltorio: Player? = null
 
     private var contexto: Context? = null
+    private var audio: AudioManager? = null
+    private var foco: AudioFocusRequest? = null
+    private var pausadoPorFoco = false
     private var caratulaBytes: ByteArray? = null
 
     var indice = -1
@@ -32,9 +37,36 @@ object Reproductor {
     /** La pantalla se registra aquí para enterarse de los cambios. */
     var alCambiar: (() -> Unit)? = null
 
+    private val cambiosFoco = AudioManager.OnAudioFocusChangeListener { cambio ->
+        val p = player ?: return@OnAudioFocusChangeListener
+        when (cambio) {
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                p.volume = 1f
+                if (pausadoPorFoco) {
+                    pausadoPorFoco = false
+                    p.play()
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> p.volume = 0.2f
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                // Llamadas o notificaciones: se pausa y se reanuda al recuperar el foco
+                if (p.isPlaying) {
+                    pausadoPorFoco = true
+                    p.pause()
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                // Otra app (por ejemplo, un video del feed) tomó el audio.
+                // La música sigue sonando: solo se detiene con el botón de detener.
+            }
+        }
+        notificar()
+    }
+
     fun iniciar(p: ExoPlayer, ctx: Context) {
         player = p
         contexto = ctx.applicationContext
+        audio = ctx.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
         envoltorio = object : ForwardingPlayer(p) {
             override fun getAvailableCommands(): Player.Commands =
@@ -171,6 +203,32 @@ object Reproductor {
         p.pause()
     }
 
+    /** Pide el foco de audio. Devuelve false si el sistema no lo concede. */
+    private fun pedirFoco(): Boolean {
+        val am = audio ?: return true
+        if (foco == null) {
+            foco = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                .setAcceptsDelayedFocusGain(true)
+                .setWillPauseWhenDucked(false)
+                .setOnAudioFocusChangeListener(cambiosFoco)
+                .build()
+        }
+        val r = am.requestAudioFocus(foco!!)
+        return r == AudioManager.AUDIOFOCUS_REQUEST_GRANTED ||
+            r == AudioManager.AUDIOFOCUS_REQUEST_DELAYED
+    }
+
+    private fun soltarFoco() {
+        val am = audio ?: return
+        foco?.let { am.abandonAudioFocusRequest(it) }
+    }
+
     private fun alTerminar() {
         if (repetir == 2) {
             player?.seekTo(0)
@@ -195,20 +253,22 @@ object Reproductor {
             .build()
         p.setMediaItem(item)
         p.prepare()
-        p.play()
+        pausadoPorFoco = false
+        if (pedirFoco()) p.play()
         notificar()
         return true
     }
 
     fun playPausa() {
         val p = player ?: return
+        pausadoPorFoco = false
         if (p.mediaItemCount == 0) {
             if (Biblioteca.pistas.isNotEmpty()) reproducir(if (indice >= 0) indice else 0)
         } else if (p.isPlaying) {
             p.pause()
         } else {
             if (p.playbackState == Player.STATE_ENDED) p.seekTo(0)
-            p.play()
+            if (pedirFoco()) p.play()
         }
         notificar()
     }
@@ -250,8 +310,10 @@ object Reproductor {
     }
 
     fun detener() {
+        pausadoPorFoco = false
         player?.stop()
         player?.clearMediaItems()
+        soltarFoco()
         indice = -1
         notificar()
     }
