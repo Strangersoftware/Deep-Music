@@ -45,6 +45,9 @@ class AvisoProvider(private val ctx: Context) : MediaNotification.Provider {
         }
     }
 
+    override fun getNotificationChannelInfo(): MediaNotification.Provider.NotificationChannelInfo =
+        base.getNotificationChannelInfo()
+
     override fun handleCustomCommand(
         session: MediaSession,
         action: String,
