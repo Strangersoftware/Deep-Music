@@ -5,8 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioFocusRequest
 import android.media.AudioManager
-import android.media.MediaMetadataRetriever
-import android.net.Uri
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -16,7 +14,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
-import java.io.File
 
 /**
  * Reproductor y cola de reproducción.
@@ -116,46 +113,11 @@ object Reproductor {
         alCambiar?.invoke()
     }
 
-    /** Carátula, artista y álbum se leen del propio archivo de audio y se guardan en caché */
+    /** Título, artista y álbum vienen de la biblioteca; la carátula de su caché */
     private fun datos(c: Context, pista: Pista): MediaMetadata {
-        val archivo = pista.archivo(c)
-        val carpeta = File(c.filesDir, "covers").apply { mkdirs() }
-        val caratula = File(carpeta, pista.id + ".jpg")
-
-        var artista: String? = null
-        var album: String? = null
-        val mr = MediaMetadataRetriever()
-        try {
-            mr.setDataSource(archivo.absolutePath)
-            artista = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
-            album = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)
-            if (!caratula.exists()) {
-                val original = mr.embeddedPicture
-                if (original != null) {
-                    val bmp = BitmapFactory.decodeByteArray(original, 0, original.size)
-                    if (bmp != null) {
-                        // Se reduce a 512 px para que no sea demasiado pesada para el sistema
-                        val escala = minOf(1f, 512f / maxOf(bmp.width, bmp.height))
-                        val chica = Bitmap.createScaledBitmap(
-                            bmp,
-                            (bmp.width * escala).toInt().coerceAtLeast(1),
-                            (bmp.height * escala).toInt().coerceAtLeast(1),
-                            true
-                        )
-                        caratula.outputStream().use { chica.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            // Si el archivo no tiene etiquetas se usan los datos de respaldo
-        } finally {
-            mr.release()
-        }
-
-        // Respaldo: el icono de la app si la canción no trae carátula
-        val bytes: ByteArray? = if (caratula.exists()) {
-            caratula.readBytes()
-        } else {
+        val caratula = Biblioteca.caratula(c, pista)
+        // Si la canción no tiene carátula se usa el icono de la app
+        val bytes: ByteArray? = caratula?.readBytes() ?: run {
             if (caratulaBytes == null) {
                 BitmapFactory.decodeResource(c.resources, R.mipmap.ic_launcher)?.let { bmp ->
                     val out = ByteArrayOutputStream()
@@ -168,8 +130,8 @@ object Reproductor {
 
         return MediaMetadata.Builder()
             .setTitle(pista.nombre)
-            .setArtist(artista?.takeIf { it.isNotBlank() } ?: "Deep Music")
-            .setAlbumTitle(album?.takeIf { it.isNotBlank() } ?: "Mi biblioteca")
+            .setArtist(pista.artista.ifBlank { "Deep Music" })
+            .setAlbumTitle(pista.album.ifBlank { "Mi biblioteca" })
             .setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
             .build()
     }
@@ -211,13 +173,11 @@ object Reproductor {
         val i = prefs.getInt("indice", -1)
         val posicion = prefs.getLong("posicion", 0L)
         if (i !in cola.indices) return
-        val pista = cola[i]
-        val archivo = pista.archivo(c)
-        if (!archivo.exists()) return
 
         indice = i
+        val pista = cola[i]
         val item = MediaItem.Builder()
-            .setUri(Uri.fromFile(archivo))
+            .setUri(pista.uriReproduccion(c))
             .setMediaMetadata(datos(c, pista))
             .build()
         p.setMediaItem(item)
@@ -267,12 +227,10 @@ object Reproductor {
         val c = contexto ?: return false
         if (i !in cola.indices) return false
         val pista = cola[i]
-        val archivo = pista.archivo(c)
-        if (!archivo.exists()) return false
 
         indice = i
         val item = MediaItem.Builder()
-            .setUri(Uri.fromFile(archivo))
+            .setUri(pista.uriReproduccion(c))
             .setMediaMetadata(datos(c, pista))
             .build()
         p.setMediaItem(item)
@@ -389,26 +347,18 @@ object Reproductor {
         notificar()
     }
 
-    /** Quita la canción de la cola y de la biblioteca, y borra su archivo */
-    fun borrar(id: String) {
+    /** Quita canciones de la cola y de la biblioteca. Los archivos del celular no se borran. */
+    fun quitarDeBiblioteca(ids: List<String>) {
         val c = contexto ?: return
-        val pos = cola.indexOfFirst { it.id == id }
-        if (pos >= 0) quitarDeCola(pos)
-        Biblioteca.borrar(c, id)
-        File(File(c.filesDir, "covers"), "$id.jpg").delete()
+        val conjunto = ids.toSet()
+        val sonaQuitada = cola.getOrNull(indice)?.id?.let { it in conjunto } ?: false
+        if (sonaQuitada) detener()
+        val actual = cola.getOrNull(indice)
+        cola.removeAll { it.id in conjunto }
+        indice = if (actual == null) -1 else cola.indexOf(actual)
+        Biblioteca.quitar(c, conjunto)
         notificar()
     }
-
-    /** Borra toda la biblioteca y la cola */
-    fun limpiar() {
-        val c = contexto ?: return
-        limpiarCola()
-        Biblioteca.limpiar(c)
-        File(c.filesDir, "covers").listFiles()?.forEach { it.delete() }
-    }
-
-    /** Compatibilidad con la pantalla actual: mueve dentro de la cola */
-    fun mover(desde: Int, hasta: Int) = moverEnCola(desde, hasta)
 
     fun estado(): JSONObject {
         val p = player
