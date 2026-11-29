@@ -1,16 +1,18 @@
 package com.deepmusic.app
 
+import android.content.ContentUris
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.provider.OpenableColumns
+import android.provider.MediaStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
-import java.util.UUID
 
-/** Una canción guardada dentro de la app. */
+/** Una canción de la biblioteca. Las del almacenamiento se referencian con su uri; no se copian. */
 data class Pista(
     val id: String,
     val nombre: String,
@@ -21,10 +23,14 @@ data class Pista(
     val bits: Int?,
     val artista: String = "",
     val album: String = "",
-    val numero: Int = 0       // número de pista dentro del álbum; 0 = desconocido
+    val numero: Int = 0,      // número de pista dentro del álbum; 0 = desconocido
+    val uri: String = ""      // content:// del almacenamiento; vacío en las copias antiguas
 ) {
-    fun archivo(ctx: Context): File =
-        File(File(ctx.filesDir, "music"), id + "." + formato.lowercase())
+    /** Dirección que usa el reproductor */
+    fun uriReproduccion(ctx: Context): Uri {
+        if (uri.isNotEmpty()) return Uri.parse(uri)
+        return Uri.fromFile(File(File(ctx.filesDir, "music"), id + "." + formato.lowercase()))
+    }
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -37,6 +43,7 @@ data class Pista(
         put("artista", artista)
         put("album", album)
         put("numero", numero)
+        put("uri", uri)
     }
 
     companion object {
@@ -50,7 +57,8 @@ data class Pista(
             bits = if (o.isNull("bits")) null else o.getInt("bits"),
             artista = o.optString("artista", ""),
             album = o.optString("album", ""),
-            numero = o.optInt("numero", 0)
+            numero = o.optInt("numero", 0),
+            uri = o.optString("uri", "")
         )
     }
 }
@@ -66,70 +74,129 @@ data class Album(
     val agregado: Long get() = pistas.maxOfOrNull { it.agregado } ?: 0L
 }
 
-/** Lista de canciones guardada en el almacenamiento privado de la app. */
+/** Biblioteca: la música del celular, leída con MediaStore. */
 object Biblioteca {
     val pistas = mutableListOf<Pista>()
 
-    private fun carpeta(ctx: Context): File = File(ctx.filesDir, "music").apply { mkdirs() }
-    private fun indiceArchivo(ctx: Context): File = File(ctx.filesDir, "biblioteca.json")
+    /** Canciones que el usuario quitó de la app. Sus archivos originales no se tocan. */
+    private val ocultas = mutableSetOf<String>()
+
+    private fun indiceArchivo(ctx: Context) = File(ctx.filesDir, "biblioteca.json")
+    private fun ocultasArchivo(ctx: Context) = File(ctx.filesDir, "ocultas.json")
+    private fun carpetaCaratulas(ctx: Context) = File(ctx.filesDir, "covers").apply { mkdirs() }
 
     fun cargar(ctx: Context) {
         pistas.clear()
-        val f = indiceArchivo(ctx)
-        if (!f.exists()) return
+        ocultas.clear()
         try {
-            val arr = JSONArray(f.readText())
-            for (i in 0 until arr.length()) pistas.add(Pista.desdeJson(arr.getJSONObject(i)))
-            pistas.sortBy { it.agregado }
+            val f = indiceArchivo(ctx)
+            if (f.exists()) {
+                val arr = JSONArray(f.readText())
+                for (i in 0 until arr.length()) pistas.add(Pista.desdeJson(arr.getJSONObject(i)))
+            }
         } catch (e: Exception) {
             pistas.clear()
         }
+        try {
+            val f = ocultasArchivo(ctx)
+            if (f.exists()) {
+                val arr = JSONArray(f.readText())
+                for (i in 0 until arr.length()) ocultas.add(arr.getString(i))
+            }
+        } catch (e: Exception) {
+            ocultas.clear()
+        }
+        pistas.sortBy { it.agregado }
     }
 
     fun guardar(ctx: Context) {
         val arr = JSONArray()
         pistas.forEach { arr.put(it.toJson()) }
         indiceArchivo(ctx).writeText(arr.toString())
+        val oc = JSONArray()
+        ocultas.forEach { oc.put(it) }
+        ocultasArchivo(ctx).writeText(oc.toString())
     }
 
-    /** Copia los archivos elegidos a la app. Se puede llamar desde otro hilo. */
-    fun copiar(ctx: Context, uris: List<Uri>): List<Pista> {
-        val ahora = System.currentTimeMillis()
-        val nuevas = mutableListOf<Pista>()
-        uris.forEachIndexed { i, uri ->
-            val nombreOriginal = nombreDe(ctx, uri)
-            val ext = nombreOriginal.substringAfterLast('.', "audio").lowercase()
-            val id = "t" + ahora + "_" + i + "_" + UUID.randomUUID().toString().take(5)
-            val destino = File(carpeta(ctx), id + "." + ext)
-            val copiado = try {
-                ctx.contentResolver.openInputStream(uri)?.use { ins ->
-                    FileOutputStream(destino).use { outs -> ins.copyTo(outs) }
-                } != null
-            } catch (e: Exception) {
-                false
-            }
-            if (!copiado) {
-                destino.delete()
-                return@forEachIndexed
-            }
-            val (sr, bits) = leerInfo(destino)
-            val etiquetas = leerEtiquetas(destino)
-            nuevas.add(
-                Pista(
-                    id = id,
-                    nombre = etiquetas.titulo.ifBlank { nombreOriginal.substringBeforeLast('.') },
-                    tamano = destino.length(),
-                    agregado = ahora + i,
-                    formato = ext.uppercase(),
-                    sr = sr,
-                    bits = bits,
-                    artista = etiquetas.artista,
-                    album = etiquetas.album,
-                    numero = etiquetas.numero
-                )
-            )
+    /**
+     * Lee la música del celular con MediaStore y la agrega a la biblioteca.
+     * Debe llamarse en un hilo secundario y con el permiso de audio concedido.
+     * Devuelve cuántas canciones nuevas encontró.
+     */
+    fun escanear(ctx: Context): Int {
+        val encontradas = leerAlmacenamiento(ctx)
+        val vigentes = encontradas.map { it.id }.toHashSet()
+        // Quita las del almacenamiento que ya no existen en el celular
+        pistas.removeAll { it.uri.startsWith("content://") && it.id !in vigentes }
+        val presentes = pistas.map { it.id }.toHashSet()
+        var nuevas = 0
+        for (p in encontradas) {
+            if (p.id in presentes || p.id in ocultas) continue
+            pistas.add(p)
+            nuevas++
         }
+        pistas.sortBy { it.agregado }
+        guardar(ctx)
         return nuevas
+    }
+
+    private fun leerAlmacenamiento(ctx: Context): List<Pista> {
+        val lista = mutableListOf<Pista>()
+        val proyeccion = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.TRACK,
+            MediaStore.Audio.Media.SIZE,
+            MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.DATE_ADDED
+        )
+        ctx.contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            proyeccion,
+            MediaStore.Audio.Media.IS_MUSIC + " != 0",
+            null,
+            null
+        )?.use { c ->
+            while (c.moveToNext()) {
+                val mediaId = c.getLong(0)
+                val titulo = c.getString(1)?.trim().orEmpty()
+                val nombreArchivo = c.getString(6) ?: ""
+                val track = c.getInt(4)
+                val uriCancion = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, mediaId)
+                lista.add(
+                    Pista(
+                        id = "m" + mediaId,
+                        nombre = titulo.ifBlank { nombreArchivo.substringBeforeLast('.') },
+                        tamano = c.getLong(5),
+                        agregado = c.getLong(7) * 1000L,      // DATE_ADDED viene en segundos
+                        formato = nombreArchivo.substringAfterLast('.', "audio").uppercase(),
+                        sr = null,
+                        bits = null,
+                        artista = c.getString(2)?.trim().orEmpty(),
+                        album = c.getString(3)?.trim().orEmpty(),
+                        numero = if (track >= 1000) track % 1000 else track,  // algunos traen disco*1000+pista
+                        uri = uriCancion.toString()
+                    )
+                )
+            }
+        }
+        return lista
+    }
+
+    /** Quita canciones de la app. Las del almacenamiento solo se ocultan; las copias antiguas sí se borran. */
+    fun quitar(ctx: Context, ids: Collection<String>) {
+        val conjunto = ids.toHashSet()
+        val carpeta = carpetaCaratulas(ctx)
+        pistas.filter { it.id in conjunto }.forEach { p ->
+            if (p.uri.isEmpty()) File(File(ctx.filesDir, "music"), p.id + "." + p.formato.lowercase()).delete()
+            else ocultas.add(p.id)
+            File(carpeta, p.id + ".jpg").delete()
+            File(carpeta, p.id + ".none").delete()
+        }
+        pistas.removeAll { it.id in conjunto }
+        guardar(ctx)
     }
 
     /** Agrupa las canciones por álbum. Las que no tienen álbum van al final. */
@@ -152,97 +219,35 @@ object Biblioteca {
             .sortedWith(compareBy<Album> { it.clave.isEmpty() }.thenBy { it.nombre.lowercase() })
     }
 
-    /** Agrega al final de la lista (debe llamarse en el hilo principal). */
-    fun incorporar(ctx: Context, nuevas: List<Pista>) {
-        pistas.addAll(nuevas)
-        guardar(ctx)
-    }
-
-    fun borrar(ctx: Context, id: String) {
-        pistas.removeAll { it.id == id }
-        carpeta(ctx).listFiles()?.filter { it.name.startsWith("$id.") }?.forEach { it.delete() }
-        guardar(ctx)
-    }
-
-    fun limpiar(ctx: Context) {
-        pistas.clear()
-        carpeta(ctx).listFiles()?.forEach { it.delete() }
-        guardar(ctx)
-    }
-
-    fun mover(ctx: Context, desde: Int, hasta: Int) {
-        val p = pistas.removeAt(desde)
-        pistas.add(hasta, p)
-        pistas.forEachIndexed { i, x -> x.agregado = i.toLong() }
-        guardar(ctx)
-    }
-
-    private fun nombreDe(ctx: Context, uri: Uri): String {
+    /** Carátula de una canción. Se lee del archivo la primera vez y queda en caché. Null si no tiene. */
+    fun caratula(ctx: Context, p: Pista): File? {
+        val carpeta = carpetaCaratulas(ctx)
+        val jpg = File(carpeta, p.id + ".jpg")
+        if (jpg.exists()) return jpg
+        val marca = File(carpeta, p.id + ".none")
+        if (marca.exists()) return null
+        val mr = MediaMetadataRetriever()
         try {
-            ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                if (c.moveToFirst()) return c.getString(0) ?: "audio"
+            mr.setDataSource(ctx, p.uriReproduccion(ctx))
+            val bytes = mr.embeddedPicture
+            val bmp = if (bytes != null) BitmapFactory.decodeByteArray(bytes, 0, bytes.size) else null
+            if (bmp != null) {
+                val escala = minOf(1f, 512f / maxOf(bmp.width, bmp.height))
+                val chica = Bitmap.createScaledBitmap(
+                    bmp,
+                    (bmp.width * escala).toInt().coerceAtLeast(1),
+                    (bmp.height * escala).toInt().coerceAtLeast(1),
+                    true
+                )
+                FileOutputStream(jpg).use { chica.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+                return jpg
             }
         } catch (e: Exception) {
-            // se usa el nombre de respaldo
-        }
-        return uri.lastPathSegment ?: "audio"
-    }
-
-    private data class Etiquetas(val titulo: String, val artista: String, val album: String, val numero: Int)
-
-    /** Título, artista, álbum y número de pista desde las etiquetas del archivo */
-    private fun leerEtiquetas(f: File): Etiquetas {
-        val mr = MediaMetadataRetriever()
-        return try {
-            mr.setDataSource(f.absolutePath)
-            Etiquetas(
-                titulo = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.trim().orEmpty(),
-                artista = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.trim().orEmpty(),
-                album = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.trim().orEmpty(),
-                // A veces viene como "3/12": solo interesa el 3
-                numero = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
-                    ?.substringBefore('/')?.trim()?.toIntOrNull() ?: 0
-            )
-        } catch (e: Exception) {
-            Etiquetas("", "", "", 0)
+            // Sin carátula legible: se marca abajo para no intentarlo otra vez
         } finally {
             mr.release()
         }
-    }
-
-    /** Frecuencia de muestreo y bits, leyendo solo el inicio del archivo */
-    private fun leerInfo(f: File): Pair<Int?, Int?> {
-        val b = ByteArray(65536)
-        val n = try { f.inputStream().use { it.read(b) } } catch (e: Exception) { -1 }
-        if (n < 36) return Pair(null, null)
-        fun u(i: Int): Int = b[i].toInt() and 0xFF
-        fun t(o: Int, len: Int): String = String(b, o, len, Charsets.ISO_8859_1)
-
-        if (t(0, 4) == "fLaC") {
-            val sr = (u(18) shl 12) or (u(19) shl 4) or (u(20) shr 4)
-            val bits = (((u(20) and 1) shl 4) or (u(21) shr 4)) + 1
-            return Pair(sr, bits)
-        }
-        if (t(0, 4) == "RIFF" && t(8, 4) == "WAVE") {
-            val sr = u(24) or (u(25) shl 8) or (u(26) shl 16) or (u(27) shl 24)
-            val bits = u(34) or (u(35) shl 8)
-            return Pair(sr, bits)
-        }
-        val tabla = mapOf(
-            3 to intArrayOf(44100, 48000, 32000),
-            2 to intArrayOf(22050, 24000, 16000),
-            0 to intArrayOf(11025, 12000, 8000)
-        )
-        for (i in 0 until n - 4) {
-            if (u(i) == 0xFF && (u(i + 1) and 0xE0) == 0xE0) {
-                val ver = (u(i + 1) shr 3) and 3
-                val lay = (u(i + 1) shr 1) and 3
-                val idx = (u(i + 2) shr 2) and 3
-                if (ver == 1 || lay == 0 || idx == 3) continue
-                val arr = tabla[ver] ?: continue
-                return Pair(arr[idx], null)
-            }
-        }
-        return Pair(null, null)
+        marca.createNewFile()
+        return null
     }
 }
