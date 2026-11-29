@@ -13,11 +13,15 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/** Cola de reproducción: canción actual, repetir, aleatorio y el estado que ve la pantalla. */
+/**
+ * Reproductor y cola de reproducción.
+ * La biblioteca (Biblioteca.pistas) es la colección completa; la cola (cola) es lo que suena, en orden.
+ */
 object Reproductor {
     var player: ExoPlayer? = null
 
@@ -30,9 +34,13 @@ object Reproductor {
     private var pausadoPorFoco = false
     private var caratulaBytes: ByteArray? = null
 
+    /** Canción de la cola que suena; -1 si no hay ninguna */
     var indice = -1
     var repetir = 0          // 0 = apagado, 1 = todas, 2 = una
     var aleatorio = false
+
+    /** Canciones que se van a escuchar, en orden. Son las mismas de la biblioteca (mismos ids). */
+    val cola = mutableListOf<Pista>()
 
     /** La pantalla se registra aquí para enterarse de los cambios. */
     var alCambiar: (() -> Unit)? = null
@@ -77,8 +85,8 @@ object Reproductor {
                     .add(Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
                     .build()
 
-            override fun hasNextMediaItem(): Boolean = Biblioteca.pistas.size > 1
-            override fun hasPreviousMediaItem(): Boolean = Biblioteca.pistas.size > 1
+            override fun hasNextMediaItem(): Boolean = cola.size > 1
+            override fun hasPreviousMediaItem(): Boolean = cola.size > 1
             override fun seekToNext() = siguiente()
             override fun seekToNextMediaItem() = siguiente()
             override fun seekToPrevious() = anterior()
@@ -166,11 +174,14 @@ object Reproductor {
             .build()
     }
 
-    /** Guarda canción, posición y modos para recuperarlos si la app se cierra */
+    /** Guarda la cola, la canción que suena, la posición y los modos para recuperarlos */
     private fun guardarEstado() {
         val c = contexto ?: return
         val p = player ?: return
+        val ids = JSONArray()
+        cola.forEach { ids.put(it.id) }
         c.getSharedPreferences("reproductor", Context.MODE_PRIVATE).edit()
+            .putString("cola", ids.toString())
             .putInt("indice", indice)
             .putLong("posicion", p.currentPosition)
             .putInt("repetir", repetir)
@@ -178,17 +189,29 @@ object Reproductor {
             .apply()
     }
 
-    /** Vuelve a cargar la última canción en la misma posición, en pausa */
+    /** Vuelve a cargar la cola y la última canción en la misma posición, en pausa */
     private fun restaurar() {
         val c = contexto ?: return
         val p = player ?: return
         val prefs = c.getSharedPreferences("reproductor", Context.MODE_PRIVATE)
         repetir = prefs.getInt("repetir", 0)
         aleatorio = prefs.getBoolean("aleatorio", false)
+
+        cola.clear()
+        try {
+            val ids = JSONArray(prefs.getString("cola", "[]") ?: "[]")
+            for (k in 0 until ids.length()) {
+                val id = ids.getString(k)
+                Biblioteca.pistas.firstOrNull { it.id == id }?.let { cola.add(it) }
+            }
+        } catch (e: Exception) {
+            cola.clear()
+        }
+
         val i = prefs.getInt("indice", -1)
         val posicion = prefs.getLong("posicion", 0L)
-        if (i < 0 || i >= Biblioteca.pistas.size) return
-        val pista = Biblioteca.pistas[i]
+        if (i !in cola.indices) return
+        val pista = cola[i]
         val archivo = pista.archivo(c)
         if (!archivo.exists()) return
 
@@ -238,11 +261,12 @@ object Reproductor {
         }
     }
 
+    /** Reproduce la canción de la cola en la posición i */
     fun reproducir(i: Int): Boolean {
         val p = player ?: return false
         val c = contexto ?: return false
-        if (i < 0 || i >= Biblioteca.pistas.size) return false
-        val pista = Biblioteca.pistas[i]
+        if (i !in cola.indices) return false
+        val pista = cola[i]
         val archivo = pista.archivo(c)
         if (!archivo.exists()) return false
 
@@ -263,7 +287,7 @@ object Reproductor {
         val p = player ?: return
         pausadoPorFoco = false
         if (p.mediaItemCount == 0) {
-            if (Biblioteca.pistas.isNotEmpty()) reproducir(if (indice >= 0) indice else 0)
+            if (cola.isNotEmpty()) reproducir(if (indice >= 0) indice else 0)
         } else if (p.isPlaying) {
             p.pause()
         } else {
@@ -274,7 +298,7 @@ object Reproductor {
     }
 
     fun siguiente(automatico: Boolean = false) {
-        val n = Biblioteca.pistas.size
+        val n = cola.size
         if (n == 0) return
         if (aleatorio && n > 1) {
             var r: Int
@@ -298,7 +322,7 @@ object Reproductor {
 
     fun anterior() {
         val p = player ?: return
-        if (Biblioteca.pistas.isEmpty()) return
+        if (cola.isEmpty()) return
         if (p.currentPosition > 3000 || indice <= 0) p.seekTo(0)
         else reproducir(indice - 1)
         notificar()
@@ -318,38 +342,77 @@ object Reproductor {
         notificar()
     }
 
-    fun borrar(id: String) {
-        val c = contexto ?: return
-        val idx = Biblioteca.pistas.indexOfFirst { it.id == id }
-        if (idx < 0) return
-        if (idx == indice) detener()
-        else if (idx < indice) indice--
-        Biblioteca.borrar(c, id)
-        File(File(c.filesDir, "covers"), "$id.jpg").delete()
+    /**
+     * Agrega canciones al final de la cola. Si reemplazar es true, antes vacía la cola
+     * y detiene lo que suena.
+     */
+    fun agregarACola(nuevas: List<Pista>, reemplazar: Boolean) {
+        if (reemplazar) {
+            detener()
+            cola.clear()
+        }
+        cola.addAll(nuevas)
+        notificar()
     }
 
+    /** Igual que agregarACola, pero con los ids de la biblioteca (lo que envía la pantalla) */
+    fun agregarAColaPorIds(ids: List<String>, reemplazar: Boolean) {
+        val nuevas = ids.mapNotNull { id -> Biblioteca.pistas.firstOrNull { it.id == id } }
+        agregarACola(nuevas, reemplazar)
+    }
+
+    /** Quita una canción de la cola. La biblioteca y el archivo no cambian. */
+    fun quitarDeCola(pos: Int) {
+        if (pos !in cola.indices) return
+        if (pos == indice) detener()
+        else if (pos < indice) indice--
+        cola.removeAt(pos)
+        notificar()
+    }
+
+    /** Cambia de lugar una canción de la cola, manteniendo marcada la que suena */
+    fun moverEnCola(desde: Int, hasta: Int) {
+        val n = cola.size
+        if (desde !in 0 until n || hasta !in 0 until n || desde == hasta) return
+        if (indice == desde) indice = hasta
+        else if (desde < indice && hasta >= indice) indice--
+        else if (desde > indice && hasta <= indice) indice++
+        val p = cola.removeAt(desde)
+        cola.add(hasta, p)
+        notificar()
+    }
+
+    /** Vacía la cola y detiene la reproducción. La biblioteca no cambia. */
+    fun limpiarCola() {
+        detener()
+        cola.clear()
+        notificar()
+    }
+
+    /** Quita la canción de la cola y de la biblioteca, y borra su archivo */
+    fun borrar(id: String) {
+        val c = contexto ?: return
+        val pos = cola.indexOfFirst { it.id == id }
+        if (pos >= 0) quitarDeCola(pos)
+        Biblioteca.borrar(c, id)
+        File(File(c.filesDir, "covers"), "$id.jpg").delete()
+        notificar()
+    }
+
+    /** Borra toda la biblioteca y la cola */
     fun limpiar() {
         val c = contexto ?: return
-        detener()
+        limpiarCola()
         Biblioteca.limpiar(c)
         File(c.filesDir, "covers").listFiles()?.forEach { it.delete() }
     }
 
-    fun mover(desde: Int, hasta: Int) {
-        val c = contexto ?: return
-        val n = Biblioteca.pistas.size
-        if (desde !in 0 until n || hasta !in 0 until n || desde == hasta) return
-        // La canción que suena sigue marcada aunque se mueva otra
-        if (indice == desde) indice = hasta
-        else if (desde < indice && hasta >= indice) indice--
-        else if (desde > indice && hasta <= indice) indice++
-        Biblioteca.mover(c, desde, hasta)
-        notificar()
-    }
+    /** Compatibilidad con la pantalla actual: mueve dentro de la cola */
+    fun mover(desde: Int, hasta: Int) = moverEnCola(desde, hasta)
 
     fun estado(): JSONObject {
         val p = player
-        val pista = Biblioteca.pistas.getOrNull(indice)
+        val pista = cola.getOrNull(indice)
         val d = p?.duration ?: -1L
         val o = JSONObject()
         o.put("playing", p?.isPlaying ?: false)
@@ -360,6 +423,7 @@ object Reproductor {
         o.put("shuffle", aleatorio)
         o.put("nombre", pista?.nombre ?: JSONObject.NULL)
         o.put("info", pista?.toJson() ?: JSONObject.NULL)
+        o.put("colaTamano", cola.size)
         return o
     }
 }
