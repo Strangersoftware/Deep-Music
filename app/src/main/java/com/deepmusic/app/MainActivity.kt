@@ -3,17 +3,22 @@ package com.deepmusic.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import org.json.JSONArray
-import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.FileInputStream
 
 /** Pantalla: muestra la interfaz (index.html) y envía órdenes al reproductor nativo. */
 class MainActivity : ComponentActivity() {
@@ -21,18 +26,15 @@ class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private val main = Handler(Looper.getMainLooper())
 
-    private val elegirArchivos = registerForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris ->
-        if (uris.isNotEmpty()) {
-            Thread {
-                val nuevas = Biblioteca.copiar(this, uris)
-                main.post {
-                    Biblioteca.incorporar(this, nuevas)
-                    enviarBiblioteca()
-                }
-            }.start()
-        }
+    /** Permiso para leer la música del celular (distinto según la versión de Android) */
+    private val permisoAudio: String
+        get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+        else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    private val pedirAudio = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { concedido ->
+        if (concedido) iniciarEscaneo()
     }
 
     private val pedirNotificaciones = registerForActivityResult(
@@ -59,7 +61,29 @@ class MainActivity : ComponentActivity() {
         setContentView(web)
         configurarWeb()
         web.loadUrl("file:///android_asset/index.html")
-        Reproductor.alCambiar = { enviarEstado() }
+        Reproductor.alCambiar = {
+            enviarEstado()
+            enviarCola()
+        }
+
+        if (tienePermisoAudio()) iniciarEscaneo() else pedirAudio.launch(permisoAudio)
+    }
+
+    private fun tienePermisoAudio(): Boolean =
+        ContextCompat.checkSelfPermission(this, permisoAudio) == PackageManager.PERMISSION_GRANTED
+
+    /** Lee la música del celular en un hilo secundario y actualiza la pantalla al terminar */
+    private fun iniciarEscaneo() {
+        Thread {
+            val nuevas = Biblioteca.escanear(this)
+            main.post {
+                enviarBiblioteca()
+                enviarCola()
+                if (nuevas > 0) {
+                    web.evaluateJavascript("if (window.onAviso) onAviso('$nuevas canciones nuevas');", null)
+                }
+            }
+        }.start()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -67,7 +91,22 @@ class MainActivity : ComponentActivity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.mediaPlaybackRequiresUserGesture = false
-        web.webViewClient = WebViewClient()
+        web.webViewClient = object : WebViewClient() {
+            /** Las carátulas se sirven desde la app: https://deepmusic.local/c/<id>.jpg */
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val url = request.url
+                val ruta = url.path ?: return null
+                if (url.host != "deepmusic.local" || !ruta.startsWith("/c/")) return null
+                val id = ruta.removePrefix("/c/").removeSuffix(".jpg")
+                val pista = Biblioteca.pistas.firstOrNull { it.id == id }
+                val archivo = pista?.let { Biblioteca.caratula(this@MainActivity, it) }
+                return if (archivo != null) {
+                    WebResourceResponse("image/jpeg", null, FileInputStream(archivo))
+                } else {
+                    WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                }
+            }
+        }
         web.addJavascriptInterface(Puente(), "Android")
     }
 
@@ -88,13 +127,25 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /** Envía la biblioteca completa (colección) */
     private fun enviarBiblioteca() {
         val arr = JSONArray()
-        Biblioteca.pistas.forEach { arr.put(it.toJson()) }
-        val o = JSONObject()
-            .put("pistas", arr)
-            .put("indice", Reproductor.indice)
-        web.evaluateJavascript("if (window.onLibrary) onLibrary($o);", null)
+        Biblioteca.pistas.forEach { p ->
+            arr.put(p.toJson().put("caratula", "https://deepmusic.local/c/${p.id}.jpg"))
+        }
+        web.evaluateJavascript("if (window.onBiblioteca) onBiblioteca({pistas:$arr});", null)
+    }
+
+    /** Envía la cola de reproducción y la posición de la canción que suena */
+    private fun enviarCola() {
+        val arr = JSONArray()
+        Reproductor.cola.forEach { p ->
+            arr.put(p.toJson().put("caratula", "https://deepmusic.local/c/${p.id}.jpg"))
+        }
+        web.evaluateJavascript(
+            "if (window.onCola) onCola({pistas:$arr, indice:${Reproductor.indice}});",
+            null
+        )
     }
 
     /** Funciones que llama la página. Llegan desde otro hilo, así que se pasan al principal. */
@@ -103,18 +154,22 @@ class MainActivity : ComponentActivity() {
         fun cargar() {
             main.post {
                 enviarBiblioteca()
+                enviarCola()
                 enviarEstado()
             }
         }
 
+        /** Vuelve a leer el almacenamiento (pide el permiso si hace falta) */
         @JavascriptInterface
-        fun agregar() {
-            main.post { elegirArchivos.launch(arrayOf("audio/*")) }
+        fun buscarMusica() {
+            main.post {
+                if (tienePermisoAudio()) iniciarEscaneo() else pedirAudio.launch(permisoAudio)
+            }
         }
 
         @JavascriptInterface
-        fun reproducir(i: Int) {
-            main.post { Reproductor.reproducir(i) }
+        fun reproducir(pos: Int) {
+            main.post { Reproductor.reproducir(pos) }
         }
 
         @JavascriptInterface
@@ -153,27 +208,36 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        /** idsCsv: ids de la biblioteca separados por comas */
         @JavascriptInterface
-        fun borrar(id: String) {
+        fun agregarACola(idsCsv: String, reemplazar: Boolean) {
             main.post {
-                Reproductor.borrar(id)
-                enviarBiblioteca()
+                Reproductor.agregarAColaPorIds(idsCsv.split(',').filter { it.isNotBlank() }, reemplazar)
             }
         }
 
         @JavascriptInterface
-        fun limpiar() {
-            main.post {
-                Reproductor.limpiar()
-                enviarBiblioteca()
-            }
+        fun quitarDeCola(pos: Int) {
+            main.post { Reproductor.quitarDeCola(pos) }
         }
 
         @JavascriptInterface
-        fun mover(desde: Int, hasta: Int) {
+        fun moverEnCola(desde: Int, hasta: Int) {
+            main.post { Reproductor.moverEnCola(desde, hasta) }
+        }
+
+        @JavascriptInterface
+        fun limpiarCola() {
+            main.post { Reproductor.limpiarCola() }
+        }
+
+        /** Quita un álbum de la app, sin borrar los archivos del celular */
+        @JavascriptInterface
+        fun quitarDeBiblioteca(idsCsv: String) {
             main.post {
-                Reproductor.mover(desde, hasta)
+                Reproductor.quitarDeBiblioteca(idsCsv.split(',').filter { it.isNotBlank() })
                 enviarBiblioteca()
+                enviarCola()
             }
         }
     }
