@@ -1,6 +1,7 @@
 package com.deepmusic.app
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
 import org.json.JSONArray
@@ -17,7 +18,10 @@ data class Pista(
     var agregado: Long,
     val formato: String,      // extensión en mayúsculas: MP3, FLAC...
     val sr: Int?,
-    val bits: Int?
+    val bits: Int?,
+    val artista: String = "",
+    val album: String = "",
+    val numero: Int = 0       // número de pista dentro del álbum; 0 = desconocido
 ) {
     fun archivo(ctx: Context): File =
         File(File(ctx.filesDir, "music"), id + "." + formato.lowercase())
@@ -30,6 +34,9 @@ data class Pista(
         put("formato", formato)
         put("sr", sr ?: JSONObject.NULL)
         put("bits", bits ?: JSONObject.NULL)
+        put("artista", artista)
+        put("album", album)
+        put("numero", numero)
     }
 
     companion object {
@@ -40,9 +47,23 @@ data class Pista(
             agregado = o.getLong("agregado"),
             formato = o.getString("formato"),
             sr = if (o.isNull("sr")) null else o.getInt("sr"),
-            bits = if (o.isNull("bits")) null else o.getInt("bits")
+            bits = if (o.isNull("bits")) null else o.getInt("bits"),
+            artista = o.optString("artista", ""),
+            album = o.optString("album", ""),
+            numero = o.optInt("numero", 0)
         )
     }
+}
+
+/** Un álbum: sus canciones ordenadas por número de pista. */
+data class Album(
+    val clave: String,        // vacía para "Sin álbum"
+    val nombre: String,
+    val artista: String,
+    val pistas: List<Pista>
+) {
+    /** Último agregado de sus canciones; sirve para ordenar por "último agregado". */
+    val agregado: Long get() = pistas.maxOfOrNull { it.agregado } ?: 0L
 }
 
 /** Lista de canciones guardada en el almacenamiento privado de la app. */
@@ -92,12 +113,43 @@ object Biblioteca {
                 return@forEachIndexed
             }
             val (sr, bits) = leerInfo(destino)
+            val etiquetas = leerEtiquetas(destino)
             nuevas.add(
-                Pista(id, nombreOriginal.substringBeforeLast('.'), destino.length(),
-                    ahora + i, ext.uppercase(), sr, bits)
+                Pista(
+                    id = id,
+                    nombre = etiquetas.titulo.ifBlank { nombreOriginal.substringBeforeLast('.') },
+                    tamano = destino.length(),
+                    agregado = ahora + i,
+                    formato = ext.uppercase(),
+                    sr = sr,
+                    bits = bits,
+                    artista = etiquetas.artista,
+                    album = etiquetas.album,
+                    numero = etiquetas.numero
+                )
             )
         }
         return nuevas
+    }
+
+    /** Agrupa las canciones por álbum. Las que no tienen álbum van al final. */
+    fun albumes(): List<Album> {
+        return pistas
+            .groupBy { if (it.album.isBlank()) "" else it.album + "\u0001" + it.artista }
+            .map { (clave, lista) ->
+                val ordenadas = lista.sortedWith(
+                    compareBy<Pista> { if (it.numero == 0) Int.MAX_VALUE else it.numero }
+                        .thenBy { it.nombre.lowercase() }
+                )
+                val primera = ordenadas.first()
+                Album(
+                    clave = clave,
+                    nombre = if (clave.isEmpty()) "Sin álbum" else primera.album,
+                    artista = primera.artista.ifBlank { "Desconocido" },
+                    pistas = ordenadas
+                )
+            }
+            .sortedWith(compareBy<Album> { it.clave.isEmpty() }.thenBy { it.nombre.lowercase() })
     }
 
     /** Agrega al final de la lista (debe llamarse en el hilo principal). */
@@ -134,6 +186,28 @@ object Biblioteca {
             // se usa el nombre de respaldo
         }
         return uri.lastPathSegment ?: "audio"
+    }
+
+    private data class Etiquetas(val titulo: String, val artista: String, val album: String, val numero: Int)
+
+    /** Título, artista, álbum y número de pista desde las etiquetas del archivo */
+    private fun leerEtiquetas(f: File): Etiquetas {
+        val mr = MediaMetadataRetriever()
+        return try {
+            mr.setDataSource(f.absolutePath)
+            Etiquetas(
+                titulo = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.trim().orEmpty(),
+                artista = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.trim().orEmpty(),
+                album = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.trim().orEmpty(),
+                // A veces viene como "3/12": solo interesa el 3
+                numero = mr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER)
+                    ?.substringBefore('/')?.trim()?.toIntOrNull() ?: 0
+            )
+        } catch (e: Exception) {
+            Etiquetas("", "", "", 0)
+        } finally {
+            mr.release()
+        }
     }
 
     /** Frecuencia de muestreo y bits, leyendo solo el inicio del archivo */
