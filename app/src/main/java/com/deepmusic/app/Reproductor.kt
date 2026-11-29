@@ -1,10 +1,12 @@
 package com.deepmusic.app
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import androidx.core.content.ContextCompat
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -114,6 +116,22 @@ object Reproductor {
     fun notificar() {
         guardarEstado()
         alCambiar?.invoke()
+    }
+
+    /**
+     * Android 17 solo deja sonar el audio si el servicio está en primer plano.
+     * Se arranca al tocar Play desde la app, que es cuando el sistema lo permite.
+     */
+    private fun arrancarServicio() {
+        val c = contexto ?: return
+        try {
+            ContextCompat.startForegroundService(
+                c,
+                Intent(c, PlaybackService::class.java).putExtra(PlaybackService.EXTRA_PRIMER_PLANO, true)
+            )
+        } catch (e: Exception) {
+            // Android no permitió arrancarlo en este momento
+        }
     }
 
     /** Título, artista y álbum vienen de la biblioteca; la carátula de su caché */
@@ -237,6 +255,7 @@ object Reproductor {
         p.setMediaItem(item)
         p.prepare()
         pausadoPorFoco = false
+        arrancarServicio()
         pedirFoco()
         p.play()
         notificar()
@@ -256,6 +275,7 @@ object Reproductor {
         } else {
             if (p.playbackState == Player.STATE_ENDED) p.seekTo(0)
             // El usuario pidió reproducir: se toca el foco, pero se reproduce aunque otra app lo tenga
+            arrancarServicio()
             pedirFoco()
             p.play()
         }
