@@ -61,8 +61,11 @@ object Reproductor {
                 }
             }
             AudioManager.AUDIOFOCUS_LOSS -> {
-                // Otra app (por ejemplo, un video del feed) tomó el audio.
-                // La música sigue sonando: solo se detiene con el botón de detener.
+                // Otra app tomó el audio de forma permanente: se pausa y se suelta el foco.
+                // Al tocar Play de nuevo, la app vuelve a pedirlo.
+                pausadoPorFoco = false
+                if (p.isPlaying) p.pause()
+                soltarFoco()
             }
         }
         notificar()
@@ -186,9 +189,9 @@ object Reproductor {
         p.pause()
     }
 
-    /** Pide el foco de audio. Devuelve false si el sistema no lo concede. */
-    private fun pedirFoco(): Boolean {
-        val am = audio ?: return true
+    /** Pide el foco de audio. Si otra app lo tiene, no bloquea la reproducción. */
+    private fun pedirFoco() {
+        val am = audio ?: return
         if (foco == null) {
             foco = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(
@@ -202,9 +205,7 @@ object Reproductor {
                 .setOnAudioFocusChangeListener(cambiosFoco)
                 .build()
         }
-        val r = am.requestAudioFocus(foco!!)
-        return r == AudioManager.AUDIOFOCUS_REQUEST_GRANTED ||
-            r == AudioManager.AUDIOFOCUS_REQUEST_DELAYED
+        am.requestAudioFocus(foco!!)
     }
 
     private fun soltarFoco() {
@@ -236,21 +237,27 @@ object Reproductor {
         p.setMediaItem(item)
         p.prepare()
         pausadoPorFoco = false
-        if (pedirFoco()) p.play()
+        pedirFoco()
+        p.play()
         notificar()
         return true
     }
 
+    /** Play y pausa desde la pantalla, la notificación o los auriculares */
     fun playPausa() {
         val p = player ?: return
         pausadoPorFoco = false
         if (p.mediaItemCount == 0) {
             if (cola.isNotEmpty()) reproducir(if (indice >= 0) indice else 0)
-        } else if (p.isPlaying) {
+            return
+        }
+        if (p.isPlaying) {
             p.pause()
         } else {
             if (p.playbackState == Player.STATE_ENDED) p.seekTo(0)
-            if (pedirFoco()) p.play()
+            // El usuario pidió reproducir: se toca el foco, pero se reproduce aunque otra app lo tenga
+            pedirFoco()
+            p.play()
         }
         notificar()
     }
