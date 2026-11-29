@@ -1,40 +1,103 @@
 package com.deepmusic.app
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
+import androidx.media3.session.SessionToken
 
 /** Servicio en primer plano: la música sigue sonando con la app en segundo plano o cerrada. */
 class PlaybackService : MediaSessionService() {
 
     private var sesion: MediaSession? = null
+    private var controlador: MediaController? = null
+
+    companion object {
+        /** Extra que se envía al tocar Play desde la app visible */
+        const val EXTRA_PRIMER_PLANO = "primerPlano"
+
+        /** Mismo id que usa Media3 para su notificación: la reemplaza en vez de duplicarla */
+        const val ID_NOTIFICACION = 1001
+        const val CANAL = "reproduccion"
+    }
 
     override fun onCreate() {
         super.onCreate()
-        val p = ExoPlayer.Builder(this)
-            .setHandleAudioBecomingNoisy(true)
-            .build()
-        p.setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(C.USAGE_MEDIA)
-                .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                .build(),
-            true
-        )
-        Reproductor.iniciar(p, this)
-        sesion = MediaSession.Builder(this, p).build()
+        crearCanal()
+
+        // Carga la lista aunque la pantalla no esté abierta (por ejemplo, si Android reinició el servicio)
+        Biblioteca.cargar(this)
+
+        // El reproductor se crea una sola vez y se conserva aunque el servicio se detenga
+        if (Reproductor.player == null) {
+            val p = ExoPlayer.Builder(this)
+                .setHandleAudioBecomingNoisy(true)
+                .build()
+            // El foco de audio lo maneja Reproductor, no ExoPlayer
+            p.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                false
+            )
+            Reproductor.iniciar(p, this)
+        }
+        sesion = MediaSession.Builder(this, Reproductor.envoltorio!!).build()
+
+        // Un controlador propio conectado a la sesión hace que Android mantenga
+        // el servicio en primer plano y muestre la notificación de reproducción
+        val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
+        val futuro = MediaController.Builder(this, token).buildAsync()
+        futuro.addListener({ controlador = futuro.get() }, ContextCompat.getMainExecutor(this))
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Android 17 solo deja sonar el audio con el servicio en primer plano.
+        // Si se arrancó con startForegroundService hay que mostrar una notificación en menos de 5 segundos.
+        if (intent?.getBooleanExtra(EXTRA_PRIMER_PLANO, false) == true) {
+            val aviso = NotificationCompat.Builder(this, CANAL)
+                .setSmallIcon(android.R.drawable.ic_media_play)
+                .setContentTitle("Deep Music")
+                .setContentText("Reproduciendo")
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setOngoing(true)
+                .build()
+            ServiceCompat.startForeground(
+                this,
+                ID_NOTIFICACION,
+                aviso,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+            )
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
+    private fun crearCanal() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val canal = NotificationChannel(CANAL, "Reproducción", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(canal)
+        }
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = sesion
 
     override fun onDestroy() {
-        val p = Reproductor.player
+        controlador?.release()
+        controlador = null
         sesion?.release()
         sesion = null
-        p?.release()
-        Reproductor.player = null
         super.onDestroy()
     }
 }
