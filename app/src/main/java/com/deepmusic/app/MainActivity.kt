@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -72,6 +73,18 @@ class MainActivity : ComponentActivity() {
     private fun tienePermisoAudio(): Boolean =
         ContextCompat.checkSelfPermission(this, permisoAudio) == PackageManager.PERMISSION_GRANTED
 
+    /**
+     * Crea la pantalla de nuevo. Se usa cuando Android cierra el proceso del WebView por falta de memoria.
+     * El reproductor y la cola siguen vivos en el servicio; la pantalla vuelve a pedirlos al cargar.
+     */
+    private fun recrearWeb() {
+        web.destroy()
+        web = WebView(this)
+        setContentView(web)
+        configurarWeb()
+        web.loadUrl("file:///android_asset/index.html")
+    }
+
     /** Lee la música del celular en un hilo secundario y actualiza la pantalla al terminar */
     private fun iniciarEscaneo() {
         Thread {
@@ -105,6 +118,15 @@ class MainActivity : ComponentActivity() {
                 } else {
                     WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
                 }
+            }
+
+            /**
+             * Si Android cierra el proceso de la pantalla (por memoria), no se cierra la app:
+             * se vuelve a crear la pantalla y el reproductor sigue con su cola.
+             */
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                main.post { recrearWeb() }
+                return true
             }
         }
         web.addJavascriptInterface(Puente(), "Android")
