@@ -572,8 +572,12 @@ function actualizarTodo() {
     ultimoShuffle = aleatorio;
   }
   btnAleat.classList.toggle('activa', aleatorio);
-  lista.querySelectorAll('li').forEach((li, k) => li.classList.toggle('activa', k === indice));
-  if (indice !== ultimoIndiceVisto) { ultimoIndiceVisto = indice; mostrarCancionActual(); }
+  // Las filas solo se revisan cuando cambia la canción, no en cada actualización de 250 ms
+  if (indice !== ultimoIndiceVisto) {
+    ultimoIndiceVisto = indice;
+    lista.querySelectorAll('li').forEach((li, k) => li.classList.toggle('activa', k === indice));
+    mostrarCancionActual();
+  }
   actualizarPortadaCola();
 }
 

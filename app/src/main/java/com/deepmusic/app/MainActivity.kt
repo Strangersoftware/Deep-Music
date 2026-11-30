@@ -69,7 +69,9 @@ class MainActivity : ComponentActivity() {
             enviarCola()
         }
 
-        if (tienePermisoAudio()) iniciarEscaneo() else pedirAudio.launch(permisoAudio)
+        // Solo se escanea si falta el permiso o la biblioteca está vacía; "+" vuelve a escanear
+        if (!tienePermisoAudio()) pedirAudio.launch(permisoAudio)
+        else if (Biblioteca.pistas.isEmpty()) iniciarEscaneo()
 
         manejarIntent(intent)
     }
