@@ -7,7 +7,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.net.Uri
 import android.os.Looper
+import android.provider.OpenableColumns
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -68,6 +70,61 @@ class MainActivity : ComponentActivity() {
         }
 
         if (tienePermisoAudio()) iniciarEscaneo() else pedirAudio.launch(permisoAudio)
+
+        manejarIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        manejarIntent(intent)
+    }
+
+    /** Abre un archivo de audio que llega desde "Abrir con": lo pone en la cola y lo reproduce */
+    private fun manejarIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        reproducirAhora(pistaDesde(uri), 0)
+    }
+
+    /** Si el archivo ya está en la biblioteca, usa esa canción; si no, arma una pista temporal con su dirección */
+    private fun pistaDesde(uri: Uri): Pista {
+        val texto = uri.toString()
+        if (texto.startsWith("content://media/external/audio/media/")) {
+            val mediaId = uri.lastPathSegment
+            Biblioteca.pistas.firstOrNull { it.id == "m$mediaId" }?.let { return it }
+        }
+        var nombre = uri.lastPathSegment?.substringAfterLast('/') ?: "Audio"
+        var tamano = 0L
+        try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    nombre = c.getString(0) ?: nombre
+                    tamano = if (c.isNull(1)) 0L else c.getLong(1)
+                }
+            }
+        } catch (e: Exception) {
+            // se usan los datos de respaldo
+        }
+        return Pista(
+            id = "x" + Integer.toHexString(texto.hashCode()),
+            nombre = nombre.substringBeforeLast('.'),
+            tamano = tamano,
+            agregado = System.currentTimeMillis(),
+            formato = nombre.substringAfterLast('.', "audio").uppercase(),
+            sr = null,
+            bits = null,
+            uri = texto
+        )
+    }
+
+    /** Espera a que el reproductor esté listo (el servicio puede arrancar después de la pantalla) */
+    private fun reproducirAhora(pista: Pista, intentos: Int) {
+        if (Reproductor.player == null) {
+            if (intentos < 20) main.postDelayed({ reproducirAhora(pista, intentos + 1) }, 250)
+            return
+        }
+        Reproductor.agregarACola(listOf(pista), true)
+        Reproductor.reproducir(0)
     }
 
     private fun tienePermisoAudio(): Boolean =
