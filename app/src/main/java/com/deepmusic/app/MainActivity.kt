@@ -109,7 +109,26 @@ class MainActivity : ComponentActivity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url
                 val ruta = url.path ?: return null
-                if (url.host != "deepmusic.local" || !ruta.startsWith("/c/")) return null
+                if (url.host != "deepmusic.local") return null
+
+                // Audio de una canción: lo usa la página para dibujar la onda de la cinta (no para reproducirla)
+                if (ruta.startsWith("/a/")) {
+                    val pista = Biblioteca.pistas.firstOrNull { it.id == ruta.removePrefix("/a/") }
+                        ?: return null
+                    val flujo = try {
+                        this@MainActivity.contentResolver.openInputStream(pista.uriReproduccion(this@MainActivity))
+                    } catch (e: Exception) {
+                        null
+                    }
+                    val cabeceras = mapOf("Access-Control-Allow-Origin" to "*")
+                    return if (flujo != null) {
+                        WebResourceResponse("application/octet-stream", null, 200, "OK", cabeceras, flujo)
+                    } else {
+                        WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                    }
+                }
+
+                if (!ruta.startsWith("/c/")) return null
                 val id = ruta.removePrefix("/c/").removeSuffix(".jpg")
                 val pista = Biblioteca.pistas.firstOrNull { it.id == id }
                 val archivo = pista?.let { Biblioteca.caratula(this@MainActivity, it) }
