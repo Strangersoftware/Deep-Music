@@ -123,8 +123,10 @@ object Biblioteca {
      * Debe llamarse en un hilo secundario y con el permiso de audio concedido.
      * Devuelve cuántas canciones nuevas encontró.
      */
-    fun escanear(ctx: Context): Int {
-        val encontradas = leerAlmacenamiento(ctx)
+    fun escanear(ctx: Context): Int = aplicarEscaneo(ctx, leerAlmacenamiento(ctx))
+
+    /** Aplica lo que se leyó del celular a la lista. Debe llamarse en el hilo principal. */
+    fun aplicarEscaneo(ctx: Context, encontradas: List<Pista>): Int {
         val vigentes = encontradas.map { it.id }.toHashSet()
         // Quita las del almacenamiento que ya no existen en el celular
         pistas.removeAll { it.uri.startsWith("content://") && it.id !in vigentes }
@@ -140,7 +142,8 @@ object Biblioteca {
         return nuevas
     }
 
-    private fun leerAlmacenamiento(ctx: Context): List<Pista> {
+    /** Lee las canciones del celular. Puede llamarse en un hilo secundario: no toca la lista. */
+    fun leerAlmacenamiento(ctx: Context): List<Pista> {
         val lista = mutableListOf<Pista>()
         val proyeccion = arrayOf(
             MediaStore.Audio.Media._ID,

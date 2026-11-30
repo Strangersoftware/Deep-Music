@@ -142,11 +142,17 @@ class MainActivity : ComponentActivity() {
         web.loadUrl("file:///android_asset/index.html")
     }
 
-    /** Lee la música del celular en un hilo secundario y actualiza la pantalla al terminar */
+    private var escaneando = false
+
+    /** Lee la música del celular en un hilo secundario; la lista solo se modifica en el hilo principal */
     private fun iniciarEscaneo() {
+        if (escaneando) return
+        escaneando = true
         Thread {
-            val nuevas = Biblioteca.escanear(this)
+            val encontradas = Biblioteca.leerAlmacenamiento(this)
             main.post {
+                escaneando = false
+                val nuevas = Biblioteca.aplicarEscaneo(this, encontradas)
                 enviarBiblioteca()
                 enviarCola()
                 if (nuevas > 0) {
