@@ -365,6 +365,7 @@ let filaArrastrando = false;  // true mientras se desliza o mueve una canción d
 let firmaBiblioteca = null;   // para no repintar la colección si nada cambió
 let firmaCola = null;         // para no repintar la cola si nada cambió
 let ultimoPlaying = null, ultimoRepeat = null, ultimoShuffle = null;
+let ultimoIndiceVisto = -2;   // para desplazar la cola solo cuando cambia la canción
 
 const $ = id => document.getElementById(id);
 const titulo = $('titulo'), puntos = $('puntos').children, paginas = $('paginas'), principal = $('principal');
@@ -517,6 +518,17 @@ window.onCola = d => {
 /* Mensajes de la parte nativa (importación terminada, errores) */
 window.onAviso = t => mostrarAviso(t);
 
+/* Si la canción que suena quedó fuera de la vista, la cola se desplaza para mostrarla al centro */
+function mostrarCancionActual() {
+  if (indice < 0) return;
+  const li = lista.children[indice];
+  const sc = li && li.closest('.scroll');
+  if (!sc) return;
+  const r = li.getBoundingClientRect(), s = sc.getBoundingClientRect();
+  if (r.top >= s.top && r.bottom <= s.bottom) return;
+  sc.scrollTo({ top: sc.scrollTop + (r.top - s.top) - (s.height - r.height) / 2, behavior: 'smooth' });
+}
+
 /* ---------- Pantalla LCD y botones ---------- */
 
 function actualizarNumero() {
@@ -561,6 +573,7 @@ function actualizarTodo() {
   }
   btnAleat.classList.toggle('activa', aleatorio);
   lista.querySelectorAll('li').forEach((li, k) => li.classList.toggle('activa', k === indice));
+  if (indice !== ultimoIndiceVisto) { ultimoIndiceVisto = indice; mostrarCancionActual(); }
   actualizarPortadaCola();
 }
 
@@ -674,7 +687,9 @@ principal.addEventListener('touchend', e => {
   const dx = t.clientX - gx0, dy = t.clientY - gy0;
   if (Math.abs(dy) > 50 || Math.abs(dx) < 70) return;
   if (dx < 0 && paginaActual === 'cola') irA('coleccion');
-  else if (dx > 0 && paginaActual === 'coleccion' && !albumAbierto) irA('cola');
+  // Dentro de un álbum, deslizar a la derecha regresa a la lista de álbumes; en la lista, regresa a la cola
+  else if (dx > 0 && paginaActual === 'coleccion' && albumAbierto) cerrarAlbum();
+  else if (dx > 0 && paginaActual === 'coleccion') irA('cola');
 });
 
 /* ---------- Cola de reproducción ---------- */

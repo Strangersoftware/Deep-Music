@@ -1,6 +1,7 @@
 package com.deepmusic.app
 
 import android.app.NotificationChannel
+import android.app.PendingIntent
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
@@ -54,7 +55,10 @@ class PlaybackService : MediaSessionService() {
             )
             Reproductor.iniciar(p, this)
         }
-        sesion = MediaSession.Builder(this, Reproductor.envoltorio!!).build()
+        // Tocar la notificación o la barra de ahora abre la app
+        sesion = MediaSession.Builder(this, Reproductor.envoltorio!!)
+            .setSessionActivity(abrirApp())
+            .build()
 
         // Un controlador propio conectado a la sesión hace que Android mantenga
         // el servicio en primer plano y muestre la notificación de reproducción
@@ -72,6 +76,8 @@ class PlaybackService : MediaSessionService() {
                 .setContentTitle("Deep Music")
                 .setContentText("Reproduciendo")
                 .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+                .setContentIntent(abrirApp())
                 .setOngoing(true)
                 .build()
             ServiceCompat.startForeground(
@@ -83,6 +89,14 @@ class PlaybackService : MediaSessionService() {
         }
         return super.onStartCommand(intent, flags, startId)
     }
+
+    /** Abre la pantalla principal al tocar la notificación */
+    private fun abrirApp(): PendingIntent = PendingIntent.getActivity(
+        this,
+        0,
+        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
 
     private fun crearCanal() {
         if (Build.VERSION.SDK_INT >= 26) {
