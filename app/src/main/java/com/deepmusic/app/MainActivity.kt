@@ -10,6 +10,7 @@ import android.os.Handler
 import android.net.Uri
 import android.os.Looper
 import android.provider.OpenableColumns
+import androidx.activity.OnBackPressedCallback
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -20,6 +21,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 import java.io.FileInputStream
 
@@ -43,6 +45,15 @@ class MainActivity : ComponentActivity() {
     private val pedirNotificaciones = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { }
+
+    /** Selector de carpeta del sistema: no pide permisos, solo da acceso a la carpeta elegida */
+    private val elegirCarpeta = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { arbol ->
+        if (arbol != null) leerCarpetaParaTocar(arbol)
+    }
+
+    private var midiendo = false
 
     /** Envía el estado a la pantalla cada cuarto de segundo mientras la app está visible */
     private val latido = object : Runnable {
@@ -68,10 +79,28 @@ class MainActivity : ComponentActivity() {
             enviarEstado()
             enviarCola()
         }
+        // El espectro se envía a la pantalla solo mientras se ve el ecualizador
+        Espectro.alEnviar = { bandas ->
+            web.evaluateJavascript("if (window.onEspectro) onEspectro([${bandas.joinToString(",")}]);", null)
+        }
+        Espectro.iniciar()
+
+        // Botón atrás: primero cierra la vista abierta (álbum o lista) dentro de la página; si no hay, sale de la app
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (web.canGoBack()) {
+                    web.goBack()
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                }
+            }
+        })
 
         // Solo se escanea si falta el permiso o la biblioteca está vacía; "+" vuelve a escanear
         if (!tienePermisoAudio()) pedirAudio.launch(permisoAudio)
         else if (Biblioteca.pistas.isEmpty()) iniciarEscaneo()
+        else medirPendientes()
 
         manejarIntent(intent)
     }
@@ -85,7 +114,7 @@ class MainActivity : ComponentActivity() {
     private fun manejarIntent(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         val uri = intent.data ?: return
-        reproducirAhora(pistaDesde(uri), 0)
+        reproducirAhora(pistaDesde(uri))
     }
 
     /** Si el archivo ya está en la biblioteca, usa esa canción; si no, arma una pista temporal con su dirección */
@@ -107,7 +136,7 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             // se usan los datos de respaldo
         }
-        return Pista(
+        val pista = Pista(
             id = "x" + Integer.toHexString(texto.hashCode()),
             nombre = nombre.substringBeforeLast('.'),
             tamano = tamano,
@@ -115,18 +144,79 @@ class MainActivity : ComponentActivity() {
             formato = nombre.substringAfterLast('.', "audio").uppercase(),
             sr = null,
             bits = null,
-            uri = texto
+            uri = texto,
+            temporal = true
         )
+        Biblioteca.agregarTemporal(pista)
+        return pista
     }
 
     /** Espera a que el reproductor esté listo (el servicio puede arrancar después de la pantalla) */
-    private fun reproducirAhora(pista: Pista, intentos: Int) {
-        if (Reproductor.player == null) {
-            if (intentos < 20) main.postDelayed({ reproducirAhora(pista, intentos + 1) }, 250)
-            return
+    private fun cuandoHayReproductor(intentos: Int = 0, accion: () -> Unit) {
+        if (Reproductor.player != null) accion()
+        else if (intentos < 40) main.postDelayed({ cuandoHayReproductor(intentos + 1, accion) }, 250)
+    }
+
+    private fun reproducirAhora(pista: Pista) {
+        cuandoHayReproductor {
+            Reproductor.agregarACola(listOf(pista), true)
+            Reproductor.reproducir(0)
+            enviarCola()
         }
-        Reproductor.agregarACola(listOf(pista), true)
-        Reproductor.reproducir(0)
+    }
+
+    /** REPRODUCIR CARPETA: lee la carpeta elegida en un hilo secundario y la pone a sonar sin guardarla */
+    private fun leerCarpetaParaTocar(arbol: Uri) {
+        avisar("Preparando carpeta…")
+        Thread {
+            val portadas = HashMap<String, Uri>()
+            val pistas = try {
+                Carpetas.leer(this, arbol, portadas)
+            } catch (e: Exception) {
+                emptyList()
+            }
+            main.post {
+                if (pistas.isEmpty()) {
+                    avisar("No encontré canciones en esa carpeta")
+                    return@post
+                }
+                Biblioteca.cambiarTemporales(pistas, portadas)
+                cuandoHayReproductor {
+                    Reproductor.agregarACola(pistas, true)
+                    Reproductor.reproducir(0)
+                    enviarCola()
+                    avisar(if (pistas.size == 1) "Reproduciendo 1 canción de la carpeta" else "Reproduciendo ${pistas.size} canciones de la carpeta")
+                }
+            }
+        }.start()
+    }
+
+    private fun avisar(texto: String) {
+        web.evaluateJavascript("if (window.onAviso) onAviso(${JSONObject.quote(texto)});", null)
+    }
+
+    /** Lee los datos técnicos (frecuencia, bits, canales, tasa) de la biblioteca, en segundo plano y una sola vez por canción */
+    private fun medirPendientes() {
+        if (midiendo) return
+        val pendientes = Biblioteca.pistas.filter { !it.medida }
+        if (pendientes.isEmpty()) return
+        midiendo = true
+        Thread {
+            val lote = HashMap<String, Tecnico>()
+            for ((k, p) in pendientes.withIndex()) {
+                lote[p.id] = Biblioteca.medirTecnico(this, p)
+                if (lote.size >= 25 || k == pendientes.size - 1) {
+                    val copia = HashMap(lote)
+                    lote.clear()
+                    main.post {
+                        Biblioteca.aplicarTecnico(this, copia)
+                        enviarBiblioteca()
+                        enviarCola()
+                    }
+                }
+            }
+            main.post { midiendo = false }
+        }.start()
     }
 
     private fun tienePermisoAudio(): Boolean =
@@ -160,6 +250,7 @@ class MainActivity : ComponentActivity() {
                 if (nuevas > 0) {
                     web.evaluateJavascript("if (window.onAviso) onAviso('$nuevas canciones nuevas');", null)
                 }
+                medirPendientes()
             }
         }.start()
     }
@@ -178,7 +269,7 @@ class MainActivity : ComponentActivity() {
 
                 // Audio de una canción: lo usa la página para dibujar la onda de la cinta (no para reproducirla)
                 if (ruta.startsWith("/a/")) {
-                    val pista = Biblioteca.pistas.firstOrNull { it.id == ruta.removePrefix("/a/") }
+                    val pista = Biblioteca.buscarPista(ruta.removePrefix("/a/"))
                         ?: return null
                     val flujo = try {
                         this@MainActivity.contentResolver.openInputStream(pista.uriReproduccion(this@MainActivity))
@@ -195,7 +286,7 @@ class MainActivity : ComponentActivity() {
 
                 if (!ruta.startsWith("/c/")) return null
                 val id = ruta.removePrefix("/c/").removeSuffix(".jpg")
-                val pista = Biblioteca.pistas.firstOrNull { it.id == id }
+                val pista = Biblioteca.buscarPista(id)
                 val archivo = pista?.let { Biblioteca.caratula(this@MainActivity, it) }
                 return if (archivo != null) {
                     WebResourceResponse("image/jpeg", null, FileInputStream(archivo))
@@ -233,6 +324,11 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    /** Envía las listas de reproducción guardadas en el celular */
+    private fun enviarListas() {
+        web.evaluateJavascript("if (window.onListas) onListas(${JSONObject.quote(Biblioteca.leerListas(this))});", null)
+    }
+
     /** Envía la biblioteca completa (colección) */
     private fun enviarBiblioteca() {
         val arr = JSONArray()
@@ -262,7 +358,33 @@ class MainActivity : ComponentActivity() {
                 enviarBiblioteca()
                 enviarCola()
                 enviarEstado()
+                enviarListas()
+                medirPendientes()
             }
+        }
+
+        /** REPRODUCIR CARPETA: abre el selector de carpetas del sistema */
+        @JavascriptInterface
+        fun reproducirCarpeta() {
+            main.post { elegirCarpeta.launch(null) }
+        }
+
+        /** Guarda las listas de reproducción (JSON) en el celular */
+        @JavascriptInterface
+        fun guardarListas(json: String) {
+            main.post { Biblioteca.guardarListas(this@MainActivity, json) }
+        }
+
+        /** Nivel de graves XBS: 0 apagado, 1 a 3, 4 CASTOR */
+        @JavascriptInterface
+        fun setBass(nivel: Int) {
+            main.post { Reproductor.setBass(nivel) }
+        }
+
+        /** La página muestra el ecualizador: solo entonces se mide el espectro */
+        @JavascriptInterface
+        fun setEspectroActivo(activo: Boolean) {
+            Espectro.activo = activo
         }
 
         /** Vuelve a leer el almacenamiento (pide el permiso si hace falta) */
