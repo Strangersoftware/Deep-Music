@@ -21,6 +21,9 @@ object Espectro {
     /** true mientras el ecualizador está visible en la pantalla */
     @Volatile var activo = false
 
+    /** true mientras la app está en primer plano; en segundo plano no se mide nada */
+    @Volatile var visible = false
+
     /** Recibe las 20 bandas (0-255) */
     var alEnviar: ((IntArray) -> Unit)? = null
 
@@ -38,7 +41,7 @@ object Espectro {
         override fun run() {
             var espera = 250L
             val p = Reproductor.player
-            if (activo && p != null && p.isPlaying) {
+            if (activo && visible && p != null && p.isPlaying) {
                 espera = 33L
                 asegurar(p.audioSessionId)
                 leer()

@@ -309,11 +309,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        Espectro.visible = true
         main.post(latido)
     }
 
     override fun onStop() {
         main.removeCallbacks(latido)
+        Espectro.visible = false
         super.onStop()
     }
 
