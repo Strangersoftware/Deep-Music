@@ -123,6 +123,8 @@ object Reproductor {
      * Se arranca al tocar Play desde la app, que es cuando el sistema lo permite.
      */
     private fun arrancarServicio() {
+        // Ya está en primer plano: no volver a arrancarlo (cada canción lo llamaba y recargaba la notificación)
+        if (PlaybackService.enPrimerPlano) return
         val c = contexto ?: return
         try {
             ContextCompat.startForegroundService(

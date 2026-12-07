@@ -30,6 +30,9 @@ class PlaybackService : MediaSessionService() {
 
         /** Mismo id que usa Media3 para su notificación: la reemplaza en vez de duplicarla */
         const val ID_NOTIFICACION = 1001
+
+        /** true mientras el servicio ya está en primer plano: no se vuelve a mostrar la notificación genérica */
+        @Volatile var enPrimerPlano = false
         const val CANAL = "reproduccion"
     }
 
@@ -80,12 +83,15 @@ class PlaybackService : MediaSessionService() {
                 .setContentIntent(abrirApp())
                 .setOngoing(true)
                 .build()
-            ServiceCompat.startForeground(
-                this,
-                ID_NOTIFICACION,
-                aviso,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-            )
+            if (!enPrimerPlano) {
+                ServiceCompat.startForeground(
+                    this,
+                    ID_NOTIFICACION,
+                    aviso,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                )
+                enPrimerPlano = true
+            }
         }
         return super.onStartCommand(intent, flags, startId)
     }
@@ -108,6 +114,7 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = sesion
 
     override fun onDestroy() {
+        enPrimerPlano = false
         controlador?.release()
         controlador = null
         sesion?.release()
