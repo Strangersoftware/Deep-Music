@@ -616,16 +616,7 @@ const audio = {
   get duration() { return estado.duration || 0; }
 };
 
-/* Ecualizador: barras con valores aleatorios para que se vean naturales (respaldo si no hay espectro real) */
-for (let k = 0; k < 20; k++) {
-  const b = document.createElement('i');
-  b.style.setProperty('--dur', (0.25 + Math.random() * 0.55).toFixed(2) + 's');
-  b.style.setProperty('--ret', (-Math.random()).toFixed(2) + 's');
-  b.style.setProperty('--max', (35 + Math.random() * 65).toFixed(0) + '%');
-  eq.appendChild(b);
-}
-
-/* Ecualizador: barras con valores aleatorios para que se vean naturales */
+/* Ecualizador: 20 barras (las mismas bandas que mide Kotlin); con espectro real se mueven con el sonido */
 for (let k = 0; k < 20; k++) {
   const b = document.createElement('i');
   b.style.setProperty('--dur', (0.25 + Math.random() * 0.55).toFixed(2) + 's');
@@ -1755,6 +1746,13 @@ $('campoLista').addEventListener('keydown', e => { if (e.key === 'Enter') confir
 $('dlgListas').addEventListener('click', e => { if (e.target.id === 'dlgListas') cerrarModalLista(); });
 
 /* Botón atrás del teléfono o gesto de regresar: cierra el álbum o la lista abiertos */
+/* Kotlin pregunta primero aquí si la página tiene algo abierto que cerrar; true = ya se cerró, no sale de la app */
+window.atrasAndroid = () => {
+  if (albumAbierto) { cerrarAlbum(); return true; }
+  if (listaAbierta) { cerrarLista(); return true; }
+  if (paginaActual === 'coleccion') { irA('cola'); return true; }
+  return false;
+};
 window.addEventListener('popstate', () => {
   if (albumAbierto) cerrarAlbumVisual();
   else if (listaAbierta) cerrarListaVisual();

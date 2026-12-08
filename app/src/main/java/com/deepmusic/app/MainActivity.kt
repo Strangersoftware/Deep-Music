@@ -85,14 +85,14 @@ class MainActivity : ComponentActivity() {
         }
         Espectro.iniciar()
 
-        // Botón atrás: primero cierra la vista abierta (álbum o lista) dentro de la página; si no hay, sale de la app
+        // Botón atrás: primero la página cierra lo que tenga abierto (álbum, lista, colección); si no hay nada, sale de la app
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (web.canGoBack()) {
-                    web.goBack()
-                } else {
+                web.evaluateJavascript("(window.atrasAndroid && window.atrasAndroid()) ? 'si' : 'no'") { r ->
+                    if (r == "\"si\"") return@evaluateJavascript
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
                 }
             }
         })
