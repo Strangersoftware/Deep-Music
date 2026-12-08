@@ -45,7 +45,9 @@ class PlaybackService : MediaSessionService() {
 
         // El reproductor se crea una sola vez y se conserva aunque el servicio se detenga
         if (Reproductor.player == null) {
+            // El analizador mide el audio que sale hacia la bocina para el ecualizador
             val p = ExoPlayer.Builder(this)
+                .setRenderersFactory(FabricaRender(this, AnalizadorAudio()))
                 .setHandleAudioBecomingNoisy(true)
                 .build()
             // El foco de audio lo maneja Reproductor, no ExoPlayer
