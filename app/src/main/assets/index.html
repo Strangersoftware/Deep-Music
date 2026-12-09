@@ -403,6 +403,69 @@ body.digital .cr-cubierta{box-shadow:0 2px 3px rgba(0,0,0,.2),0 10px 18px rgba(0
 body.digital .cr-cubierta::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.25) 0%,rgba(255,255,255,0) 42%,rgba(0,0,0,.14) 100%);pointer-events:none}
 body.digital .cr-disco{transition:transform 1.1s cubic-bezier(.33,.9,.3,1) .12s}
 body.digital .cr-item.girando .cr-disco{transform:translateX(48px)}
+
+/* ---- Sincronización con la versión web de prueba ---- */
+body.cinta #pagCola .scroll{flex:1;min-height:0;height:auto;overflow-y:auto}
+body.digital .cr-surco{background:repeating-radial-gradient(circle,#ffffff 0 1px,#e4e5e2 1px 2.4px);box-shadow:inset 0 0 0 2px #f7f7f5,0 2px 8px rgba(0,0,0,.45)}
+body.digital .cr-surco::after{background:radial-gradient(circle,#c9ccd0 0 5px,#f7f7f5 6px)}
+body.discman{--bg:#d3d7dc;--panel:#c3c8ce;--linea:#9aa1a9;--texto:#1d2026;--suave:#4f5660;--acento:#2b2e33;--error:#c0392b;--ctl:#e4e7eb;--lcd-a:#cfd6cf;--lcd-b:#c3cbc4;--lcd-txt:#1a1d22;--lcd-track:rgba(43,46,51,.2);font-family:"Arial Narrow","Liberation Sans Narrow","Roboto Condensed",Arial,Helvetica,sans-serif}
+body.discman footer{background:linear-gradient(180deg,#dadee3,#b9bfc6);border-top:1px solid #8e959d}
+body.discman .lcd{background:linear-gradient(180deg,#cfd6cf,#bfc8c0);border:2px solid #22252a;border-radius:10px;padding:10px 14px;box-shadow:inset 0 2px 6px rgba(0,0,0,.25);font-family:inherit;color:#1a1d22}
+body.discman .lcd-fila,body.discman #eqCaja,body.discman #barra,body.discman .lcd-nombre,body.discman #lcdFormato{display:none}
+.dm-pantalla{display:none}
+body.discman .dm-pantalla{display:block}
+.dm-arriba{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:15px;font-weight:bold;letter-spacing:.2px}
+.dm-arriba span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#dmArtista{flex:1 1 0}
+#dmAlbum{flex:1 1 0;text-align:right}
+.dm-abajo{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.dm-ovalo{display:flex;align-items:center;justify-content:center;width:30px;height:20px;border:2px solid #1a1d22;border-radius:50%;flex:0 0 auto;font-style:normal;font-size:12px;font-weight:bold;line-height:1;color:#1f6fd1}
+.dm-ovalo[data-modo="0"]{display:none}
+.dm-ovalo[data-modo="1"]{background:#1f6fd1;border-color:#1f6fd1}
+.dm-ovalo[data-modo="2"]{border-color:#1f6fd1;color:#1f6fd1}
+#dmEstado,#dmFormato{font-size:15px;font-weight:bold;letter-spacing:.4px;flex:0 0 auto}
+#dmPista{font-size:50px;line-height:1;font-weight:bold;color:#2b2e33;flex:0 0 auto}
+#dmTiempo{font-size:21px;font-weight:bold;flex:0 0 auto}
+body.discman .controles{margin-top:14px;gap:10px}
+body.discman .ctl{height:56px;border-radius:14px;background:linear-gradient(180deg,#f3f5f7,#c4cad1);border:1px solid #7f868e;color:#1d2026;box-shadow:0 3px 0 #8a9199,0 6px 10px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.8);font-size:12px;font-weight:bold}
+body.discman .ctl:active{transform:translateY(2px);box-shadow:0 1px 0 #8a9199}
+body.discman #playPausa{background:linear-gradient(180deg,#4a4e55,#2b2e33);border-color:#1a1c20;color:#ffffff;box-shadow:0 3px 0 #15171a,0 6px 10px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.35)}
+body.discman .ctl.activa{color:#2b2e33}
+body.discman .ctl.simbolo{font-size:18px}
+.dm-seg{display:flex;align-items:center;gap:3px;overflow:hidden;white-space:nowrap;line-height:0;min-width:0}
+.dm-seg .sg{height:100%;width:auto;display:block;flex:0 0 auto}
+.dm-seg .sg rect.on{fill:#111316}
+.dm-seg .sg rect.off{fill:transparent}
+.dm-seg .sg-dos{width:6px}
+.dm-seg .sg-esp{display:inline-block;width:8px;flex:0 0 auto}
+#dmPista{height:52px;flex:0 0 auto}
+#dmTiempo{height:26px;flex:0 0 auto}
+body.discman{--bg:#e8ebee;--panel:#dde1e6;--linea:#b9bfc6;--ctl:#eef1f4}
+body.discman > header{order:0}
+body.discman > footer{order:1;margin:10px 10px 16px;position:relative;z-index:3;padding:14px 14px 16px;border:none;border-radius:20px;background:linear-gradient(180deg,#f8f9fb 0%,#e3e7ec 55%,#d2d8de 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -2px 0 rgba(0,0,0,.05),0 1px 2px rgba(0,0,0,.18),0 10px 20px rgba(0,0,0,.22)}
+body.discman > main{order:2;margin-top:12px}
+body.discman .lcd{box-shadow:inset 0 3px 8px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.9)}
+body.discman .controles{margin-top:16px}
+body:not(.digital):not(.discman) > header{order:0}
+body:not(.digital):not(.discman) > footer{order:1;position:relative;z-index:3;margin:10px 10px 16px;padding:14px;border:none;border-radius:20px;background:var(--panel);box-shadow:0 8px 16px rgba(0,0,0,.2),0 2px 3px rgba(0,0,0,.15)}
+body:not(.digital):not(.discman) > main{order:2;margin-top:0}
+#lista li{background:var(--bg)}
+body.referencia #lista li.activa{background:var(--lcd-a)}
+body.discman #lista li.activa .nombre{font-weight:bold;color:#2b2e33}
+body.discman #lista li.activa .detalle{font-weight:bold}
+body.cinta footer .deck{padding:4px 0 12px}
+body.cinta footer .onda{margin-top:6px}
+body.digital > header{order:0}
+body.digital > footer{order:1;position:relative;z-index:3;margin:10px 10px 14px;padding:14px;border:1px solid var(--linea);border-radius:20px;background:linear-gradient(180deg,#1f2328 0%,#15181c 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 22px rgba(0,0,0,.5),0 2px 4px rgba(0,0,0,.35)}
+body.digital > .carrusel{order:2}
+body.digital > main{order:3}
+body.digital.en-coleccion > .carrusel{display:none}
+body.digital #vistaAlbum,body.digital #vistaLista{position:fixed;inset:0;z-index:30}
+body.digital #lista li.activa{background:none !important}
+body.digital #lista li.activa .info{box-shadow:none !important;background:transparent !important}
+body.digital > footer .controles{width:100%;box-sizing:border-box;justify-content:space-between;gap:6px;margin-top:14px}
+body.digital > footer .ctl{flex:0 1 62px;width:auto;min-width:0;max-width:62px}
+body.digital > footer #playPausa{flex:0 0 72px;width:72px;height:72px;max-width:72px}
 </style>
 </head>
 <body>
@@ -423,18 +486,11 @@ body.digital .cr-item.girando .cr-disco{transform:translateX(48px)}
   </div>
 </header>
 
+<div id="carrusel" class="carrusel"></div>
 <main id="principal">
   <div id="paginas">
 
     <section class="pagina" id="pagCola">
-      <div id="deck" class="deck">
-        <div class="carretes">
-          <div id="carreteIzq" class="carrete"></div>
-          <div id="carreteDer" class="carrete"></div>
-        </div>
-        <canvas id="onda" class="onda"></canvas>
-        <div class="deck-info"><span id="deckNombre">SIN CANCIONES</span><span id="deckTiempo">0:00 / 0:00</span></div>
-      </div>
       <div id="portadaCola" class="portada-cola">
         <div class="portada-int">
         <div class="disco">
@@ -447,7 +503,6 @@ body.digital .cr-item.girando .cr-disco{transform:translateX(48px)}
         </div>
         </div>
       </div>
-      <div id="carrusel" class="carrusel"></div>
       <div class="scroll">
         <ul id="lista"></ul>
         <div id="vacioCola" class="vacio">
@@ -531,7 +586,26 @@ body.digital .cr-item.girando .cr-disco{transform:translateX(48px)}
     </div>
 
     <div id="lcdFormato"></div>
+
+    <div class="dm-pantalla">
+      <div class="dm-arriba"><span id="dmArtista"></span><span id="dmAlbum"></span></div>
+      <div class="dm-abajo">
+        <span id="dmRep" hidden></span>
+        <span id="dmEstado">STOP</span>
+        <div id="dmPista" class="dm-seg"></div>
+        <div id="dmTiempo" class="dm-seg"></div>
+        <span id="dmFormato"></span>
+      </div>
   </div>
+
+  <div id="deck" class="deck">
+        <div class="carretes">
+          <div id="carreteIzq" class="carrete"></div>
+          <div id="carreteDer" class="carrete"></div>
+        </div>
+        <canvas id="onda" class="onda"></canvas>
+        <div class="deck-info"><span id="deckNombre">SIN CANCIONES</span><span id="deckTiempo">0:00 / 0:00</span></div>
+      </div>
 
   <div class="controles">
     <button class="ctl" id="modo">REP<br>OFF</button>
@@ -598,6 +672,7 @@ const vaLista = $('vaLista'), barraSel = $('barraSel'), selCuenta = $('selCuenta
 const eq = $('eq'), eqCaja = $('eqCaja'), barra = $('barra'), progreso = $('progreso');
 const lcdEstado = $('lcdEstado'), lcdNum = $('lcdNum'), lcdNombre = $('lcdNombre');
 const lcdTiempo = $('lcdTiempo'), lcdFormato = $('lcdFormato');
+const dmArtista = $('dmArtista'), dmAlbum = $('dmAlbum'), dmRep = $('dmRep'), dmEstado = $('dmEstado'), dmPista = $('dmPista'), dmTiempo = $('dmTiempo'), dmFormato = $('dmFormato');
 const btnPlay = $('playPausa'), btnModo = $('modo'), btnAleat = $('aleatorio');
 const btnLimpiar = $('btnLimpiar'), btnAgregar = $('btnAgregar'), btnEq = $('btnEq'), btnTema = $('btnTema');
 const resultados = $('resultados');
@@ -1034,6 +1109,35 @@ function actualizarProgreso() {
   progreso.style.width = (d ? pos / d * 100 : 0) + '%';
   lcdTiempo.textContent = fmt(pos) + ' / ' + fmt(d);
   deckTiempo.textContent = fmt(pos) + ' / ' + fmt(d);
+  pintarSeg(dmTiempo, fmt(pos));
+}
+
+/* Fuente de 7 segmentos para la pantalla discman: segmentos encendidos y apagados (tenues), como en el LCD de la foto */
+const SEG_LETRAS = {
+  '0':'abcdef','1':'bc','2':'abdeg','3':'abcdg','4':'fbgc','5':'afgcd','6':'afgedc','7':'abc','8':'abcdefg','9':'abcdfg',
+  A:'abcefg',B:'cdefg',C:'adef',D:'bcdeg',E:'adefg',F:'aefg',G:'acdef',H:'bcefg',I:'bc',J:'bcde',K:'bcefg',L:'def',
+  M:'acef',N:'abcef',O:'abcdef',P:'abefg',Q:'abcfg',R:'eg',S:'afgcd',T:'defg',U:'bcdef',V:'cde',W:'bdef',X:'bcefg',
+  Y:'bfgcd',Z:'abdeg',':':'',' ':'','-':'g'
+};
+const SEG_RECT = { a:[4,0,12,3], b:[16,3,3,13], c:[16,18,3,13], d:[4,31,12,3], e:[1,18,3,13], f:[1,3,3,13], g:[4,15.5,12,3] };
+function glifoSeg(ch) {
+  const on = SEG_LETRAS[ch] || '';
+  let h = '<svg class="sg" viewBox="0 0 20 34" aria-hidden="true">';
+  for (const k of 'abcdefg') {
+    const [x, y, w, alto] = SEG_RECT[k];
+    h += `<rect x="${x}" y="${y}" width="${w}" height="${alto}" rx="0.8" class="${on.includes(k) ? 'on' : 'off'}"/>`;
+  }
+  return h + '</svg>';
+}
+function pintarSeg(el, texto) {
+  const t = String(texto || '').toUpperCase();
+  if (el.dataset.t === t) return;   // no se vuelve a dibujar si el texto no cambió
+  el.dataset.t = t;
+  el.innerHTML = [...t].map(c => {
+    if (c === ':') return '<svg class="sg sg-dos" viewBox="0 0 6 34" aria-hidden="true"><rect x="1" y="9" width="4" height="4" rx="0.8" class="on"/><rect x="1" y="21" width="4" height="4" rx="0.8" class="on"/></svg>';
+    if (c === ' ') return '<span class="sg-esp"></span>';
+    return glifoSeg(c in SEG_LETRAS ? c : '');
+  }).join('');
 }
 
 function actualizarTodo() {
@@ -1047,6 +1151,15 @@ function actualizarTodo() {
   if (p !== pistaOnda) { pistaOnda = p; if (p) prepararOnda(p); }
   lcdEstado.textContent = suena ? 'PLAY' : (p ? 'PAUSE' : 'STOP');
   lcdFormato.textContent = textoFormato(p);
+  // Pantalla discman: artista, álbum, estado, número de pista, tiempo y formato
+  dmArtista.textContent = p ? (p.artista || '') : '';
+  dmAlbum.textContent = p ? (p.album || '') : '';
+  const textoRep = repetir === 1 ? 'ALL' : (repetir === 2 ? '1' : '');
+  dmRep.textContent = textoRep;
+  dmRep.hidden = !textoRep;
+  dmEstado.textContent = lcdEstado.textContent;
+  pintarSeg(dmPista, p ? String(p.pista || indice + 1).padStart(2, '0') : '--');
+  dmFormato.textContent = p ? String((p.info && p.info.codec) || p.formato || '').toUpperCase() : '';
   actualizarNumero();
   actualizarProgreso();
   if (suena !== ultimoPlaying) { btnPlay.innerHTML = suena ? ICONO_PAUSA : ICONO_PLAY; ultimoPlaying = suena; }
@@ -1136,6 +1249,7 @@ function limpiarCola() {
 
 function irA(p) {
   paginaActual = p;
+  document.body.classList.toggle('en-coleccion', p !== 'cola');
   paginas.style.transform = p === 'cola' ? 'translateX(0)' : 'translateX(-50%)';
   titulo.textContent = p === 'cola' ? 'Deep Music' : (document.body.classList.contains('digital') ? 'Listas' : 'Colección');
   $('btnListasDig').classList.toggle('oculto', p !== 'cola');
@@ -1955,7 +2069,7 @@ btnEstiloEq.onclick = () => aplicarEstiloEq(eq.classList.contains('rayas') ? 'll
 
 /* ---------- Tema claro / intermedio / oscuro ---------- */
 
-const ORDEN_TEMAS = ['claro', 'intermedio', 'amarillo', 'referencia', 'audifonos', 'cinta', 'oscuro', 'digital'];
+const ORDEN_TEMAS = ['claro', 'intermedio', 'amarillo', 'referencia', 'audifonos', 'cinta', 'oscuro', 'digital', 'discman'];
 const ICONOS_TEMA = {
   claro: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3M4.6 4.6l2.1 2.1M17.3 17.3l2.1 2.1M4.6 19.4l2.1-2.1M17.3 6.7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>',
   intermedio: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z"/></svg>',
@@ -1964,7 +2078,8 @@ const ICONOS_TEMA = {
   audifonos: '<svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3" fill="none" stroke="currentColor" stroke-width="2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>',
   cinta: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" stroke="currentColor" stroke-width="2"/></svg>',
   digital: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 14v-3M11 14V9M15 14v-5M19 14v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
-  oscuro: '<svg viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>'
+  oscuro: '<svg viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>',
+  discman: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.2"/></svg>'
 };
 
 function aplicarTema(tema) {
