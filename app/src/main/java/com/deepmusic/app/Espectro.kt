@@ -42,7 +42,7 @@ object Espectro {
             var espera = 250L
             val p = Reproductor.player
             if (activo && visible && p != null && p.isPlaying) {
-                espera = 33L
+                espera = 50L
                 asegurar(p.audioSessionId)
                 leer()
             } else {

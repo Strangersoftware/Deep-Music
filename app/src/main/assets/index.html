@@ -925,14 +925,20 @@ let espectro = null, espectroHora = 0;
 /* Kotlin envía 20 valores (0-255, como el analizador web) unas 30 veces por segundo */
 window.onEspectro = v => { espectro = v; espectroHora = performance.now(); };
 
-function bucleEq() {
+let ultimoEq = 0;
+const ultimaAlturaEq = new Float32Array(barrasEq.length).fill(-1);
+function bucleEq(t) {
   requestAnimationFrame(bucleEq);
+  // Sin ecualizador visible no hay nada que dibujar; y se actualiza unas 20 veces por segundo, no 60
+  if (eqCaja.classList.contains('oculto')) return;
+  if (t - ultimoEq < 50) return;
+  ultimoEq = t;
   const suena = !!estado.playing && indice >= 0;
   const real = !!espectro && performance.now() - espectroHora < 800;
   // Sin espectro real (el dispositivo no lo permite) se usan las barras animadas de respaldo
-  eq.classList.toggle('sonando', suena && !real);
+  if (eq.classList.contains('sonando') !== (suena && !real)) eq.classList.toggle('sonando', suena && !real);
   if (!suena || !real) {
-    if (!eqEnReposo) { barrasEq.forEach(b => { b.style.height = '12%'; }); alturaEq.fill(0.12); eqEnReposo = true; }
+    if (!eqEnReposo) { barrasEq.forEach(b => { b.style.height = '12%'; }); alturaEq.fill(0.12); ultimaAlturaEq.fill(-1); eqEnReposo = true; }
     return;
   }
   eqEnReposo = false;
@@ -942,7 +948,12 @@ function bucleEq() {
     picoEq[k] = Math.max(crudo, picoEq[k] * 0.995, 0.15);
     const objetivo = Math.min(1, Math.max(0.12, crudo / picoEq[k]));
     alturaEq[k] = Math.max(objetivo, alturaEq[k] * 0.85);
-    bar.style.height = (Math.max(0.12, alturaEq[k]) * 100).toFixed(1) + '%';
+    const altura = Math.max(0.12, alturaEq[k]);
+    // Solo se cambia el estilo si la altura cambió de verdad (menos trabajo de dibujo)
+    if (Math.abs(altura - ultimaAlturaEq[k]) > 0.004) {
+      ultimaAlturaEq[k] = altura;
+      bar.style.height = (altura * 100).toFixed(1) + '%';
+    }
   });
 }
 requestAnimationFrame(bucleEq);
