@@ -36,7 +36,15 @@ object Reproductor {
     /** Canción de la cola que suena; -1 si no hay ninguna */
     var indice = -1
     var repetir = 0          // 0 = apagado, 1 = todas, 2 = una
+    /** Modo aleatorio; al cambiarlo se empieza a contar de nuevo qué canciones ya sonaron */
     var aleatorio = false
+        set(valor) {
+            field = valor
+            sonadas.clear()
+        }
+
+    /** Ids de las canciones de la cola que ya sonaron en modo aleatorio */
+    private val sonadas = mutableSetOf<String>()
 
     /** Canciones que se van a escuchar, en orden. Son las mismas de la biblioteca (mismos ids). */
     val cola = mutableListOf<Pista>()
@@ -250,6 +258,7 @@ object Reproductor {
         val pista = cola[i]
 
         indice = i
+        sonadas.add(pista.id)
         val item = MediaItem.Builder()
             .setUri(pista.uriReproduccion(c))
             .setMediaMetadata(datos(c, pista))
@@ -288,11 +297,14 @@ object Reproductor {
         val n = cola.size
         if (n == 0) return
         if (aleatorio && n > 1) {
-            var r: Int
-            do {
-                r = (0 until n).random()
-            } while (r == indice)
-            reproducir(r)
+            // Solo las canciones que aún no sonaron; cuando ya sonaron todas, se detiene
+            val libres = cola.indices.filter { cola[it].id !in sonadas }
+            if (libres.isEmpty()) {
+                player?.pause()
+                notificar()
+                return
+            }
+            reproducir(libres.random())
             return
         }
         var nuevo = indice + 1
@@ -326,6 +338,7 @@ object Reproductor {
         player?.clearMediaItems()
         soltarFoco()
         indice = -1
+        sonadas.clear()
         notificar()
     }
 

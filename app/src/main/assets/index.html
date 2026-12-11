@@ -419,6 +419,12 @@ body.discman .dm-pantalla{display:block}
 #dmArtista{flex:1 1 0}
 #dmAlbum{flex:1 1 0;text-align:right}
 .dm-abajo{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+/* Indicadores de repetir y aleatorio: uno sobre el otro en el mismo lugar */
+.dm-rep{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:9px;font-weight:bold;line-height:1;letter-spacing:.5px}
+.dm-rep[hidden]{display:none}
+.dm-ale{display:block;width:13px;height:13px}
+.dm-ale[hidden]{display:none}
+.dm-ale svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 #dmEstado,#dmFormato{font-size:15px;font-weight:bold;letter-spacing:.4px;flex:0 0 auto}
 #dmPista{font-size:50px;line-height:1;font-weight:bold;color:#2b2e33;flex:0 0 auto}
 #dmTiempo{font-size:21px;font-weight:bold;flex:0 0 auto}
@@ -590,7 +596,7 @@ body.digital > footer #playPausa{flex:0 0 72px;width:72px;height:72px;max-width:
     <div class="dm-pantalla">
       <div class="dm-arriba"><span id="dmArtista"></span><span id="dmAlbum"></span></div>
       <div class="dm-abajo">
-        <span id="dmRep" hidden></span>
+        <span id="dmRep" class="dm-rep" hidden><span id="dmAle" class="dm-ale" hidden><svg viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></span><span id="dmRepTxt"></span></span>
         <span id="dmEstado">STOP</span>
         <div id="dmPista" class="dm-seg"></div>
         <div id="dmTiempo" class="dm-seg"></div>
@@ -664,7 +670,7 @@ const vaLista = $('vaLista'), barraSel = $('barraSel'), selCuenta = $('selCuenta
 const eq = $('eq'), eqCaja = $('eqCaja'), barra = $('barra'), progreso = $('progreso');
 const lcdEstado = $('lcdEstado'), lcdNum = $('lcdNum'), lcdNombre = $('lcdNombre');
 const lcdTiempo = $('lcdTiempo'), lcdFormato = $('lcdFormato');
-const dmArtista = $('dmArtista'), dmAlbum = $('dmAlbum'), dmRep = $('dmRep'), dmEstado = $('dmEstado'), dmPista = $('dmPista'), dmTiempo = $('dmTiempo'), dmFormato = $('dmFormato');
+const dmArtista = $('dmArtista'), dmAlbum = $('dmAlbum'), dmRep = $('dmRep'), dmRepTxt = $('dmRepTxt'), dmAle = $('dmAle'), dmEstado = $('dmEstado'), dmPista = $('dmPista'), dmTiempo = $('dmTiempo'), dmFormato = $('dmFormato');
 const btnPlay = $('playPausa'), btnModo = $('modo'), btnAleat = $('aleatorio');
 const btnLimpiar = $('btnLimpiar'), btnAgregar = $('btnAgregar'), btnEq = $('btnEq'), btnTema = $('btnTema');
 const resultados = $('resultados');
@@ -693,9 +699,9 @@ const audio = {
 /* Ecualizador: 20 barras animadas; se mueven solo mientras suena la música */
 for (let k = 0; k < 20; k++) {
   const b = document.createElement('i');
-  b.style.setProperty('--dur', (1.1 + Math.random() * 0.9).toFixed(2) + 's');
+  b.style.setProperty('--dur', (0.25 + Math.random() * 0.55).toFixed(2) + 's');
   b.style.setProperty('--ret', (-Math.random()).toFixed(2) + 's');
-  b.style.setProperty('--max', (28 + Math.random() * 27).toFixed(0) + '%');
+  b.style.setProperty('--max', (35 + Math.random() * 65).toFixed(0) + '%');
   eq.appendChild(b);
 }
 
@@ -1088,8 +1094,10 @@ function actualizarTodo() {
   dmArtista.textContent = p ? (p.artista || '') : '';
   dmAlbum.textContent = p ? (p.album || '') : '';
   const textoRep = repetir === 1 ? 'ALL' : (repetir === 2 ? '1' : '');
-  dmRep.textContent = textoRep;
-  dmRep.hidden = !textoRep;
+  dmRepTxt.textContent = textoRep;
+  dmRepTxt.hidden = !textoRep;
+  dmAle.hidden = !aleatorio;
+  dmRep.hidden = !textoRep && !aleatorio;
   dmEstado.textContent = lcdEstado.textContent;
   pintarSeg(dmPista, p ? String(p.pista || indice + 1).padStart(2, '0') : '--');
   dmFormato.textContent = p ? String((p.info && p.info.codec) || p.formato || '').toUpperCase() : '';
