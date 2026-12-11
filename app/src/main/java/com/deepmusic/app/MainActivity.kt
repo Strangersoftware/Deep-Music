@@ -83,6 +83,9 @@ class MainActivity : ComponentActivity() {
         Espectro.alEnviar = { bandas ->
             web.evaluateJavascript("if (window.onEspectro) onEspectro([${bandas.joinToString(",")}]);", null)
         }
+        Espectro.alEstado = { msg ->
+            android.widget.Toast.makeText(this, "Espectro: $msg", android.widget.Toast.LENGTH_LONG).show()
+        }
         Espectro.iniciar()
 
         // Botón atrás: primero la página cierra lo que tenga abierto (álbum, lista, colección); si no hay nada, sale de la app

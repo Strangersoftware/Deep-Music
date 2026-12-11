@@ -27,6 +27,9 @@ object Espectro {
     /** Recibe las 20 bandas (0-255) */
     var alEnviar: ((IntArray) -> Unit)? = null
 
+    /** Recibe un mensaje de diagnóstico cada vez que cambia el estado de Visualizer */
+    var alEstado: ((String) -> Unit)? = null
+
     private const val BANDAS = 20
     private const val FRECUENCIA_MIN = 40.0
     private const val FRECUENCIA_MAX = 16000.0
@@ -36,6 +39,9 @@ object Espectro {
     private var vis: Visualizer? = null
     private var sesionVis = -1
     private var proximoIntento = 0L
+    private var reportado = ""
+    private var cerosSeguidos = 0
+    private var conDatos = false
 
     private val ciclo = object : Runnable {
         override fun run() {
@@ -67,8 +73,12 @@ object Espectro {
             nuevo.setEnabled(true)
             vis = nuevo
             sesionVis = sesion
+            cerosSeguidos = 0
+            conDatos = false
+            informar("Visualizer activo (sesión $sesion)")
         } catch (e: Exception) {
             // Sin acceso a Visualizer en este dispositivo: se vuelve a intentar más tarde
+            informar("Visualizer falla: ${e.javaClass.simpleName} ${e.message}")
             vis = null
             proximoIntento = System.currentTimeMillis() + ESPERA_FALLO_MS
         }
@@ -79,7 +89,20 @@ object Espectro {
         try {
             val n = v.captureSize
             val fft = ByteArray(n)
-            if (v.getFft(fft) != Visualizer.SUCCESS) return
+            val estado = v.getFft(fft)
+            if (estado != Visualizer.SUCCESS) {
+                informar("getFft devuelve código $estado")
+                return
+            }
+            if (fft.any { it.toInt() != 0 }) {
+                cerosSeguidos = 0
+                if (!conDatos) {
+                    conDatos = true
+                    informar("Visualizer entrega datos reales")
+                }
+            } else if (++cerosSeguidos == 40) {
+                informar("Visualizer activo pero sin datos (todo en cero)")
+            }
             // La frecuencia de muestreo llega en milihercios
             val binHz = (v.samplingRate / 1000.0) / n
             val mitad = n / 2
@@ -105,6 +128,13 @@ object Espectro {
         } catch (e: Exception) {
             // lectura fallida en este cuadro: se omite
         }
+    }
+
+    /** Avisa de un cambio de estado; solo cuando el mensaje es distinto al anterior */
+    private fun informar(msg: String) {
+        if (msg == reportado) return
+        reportado = msg
+        alEstado?.invoke(msg)
     }
 
     private fun soltar() {
