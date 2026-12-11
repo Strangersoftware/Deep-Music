@@ -83,8 +83,18 @@ class MainActivity : ComponentActivity() {
         Espectro.alEnviar = { bandas ->
             web.evaluateJavascript("if (window.onEspectro) onEspectro([${bandas.joinToString(",")}]);", null)
         }
+        // Diagnóstico del espectro: un cuadro con el mensaje completo (se puede copiar) hasta que lo cierres
         Espectro.alEstado = { msg ->
-            android.widget.Toast.makeText(this, "Espectro: $msg", android.widget.Toast.LENGTH_LONG).show()
+            val texto = android.widget.TextView(this).apply {
+                text = msg
+                setTextIsSelectable(true)
+                setPadding(48, 24, 48, 24)
+            }
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Espectro")
+                .setView(texto)
+                .setPositiveButton("OK", null)
+                .show()
         }
         Espectro.iniciar()
 
