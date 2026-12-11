@@ -120,7 +120,7 @@ footer{background:var(--panel);border-top:1px solid var(--linea);padding:12px 14
 /* Pantalla LCD */
 .lcd{background:linear-gradient(180deg,var(--lcd-a),var(--lcd-b));border:3px solid #3a3a3a;border-radius:6px;padding:16px 12px 10px;color:var(--lcd-txt);box-shadow:inset 0 0 14px rgba(0,40,70,.35),inset 0 0 0 1px rgba(255,255,255,.4);font-family:"Courier New",Courier,monospace}
 .lcd-fila{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:bold;letter-spacing:1px;margin-bottom:8px}
-#btnEq,#btnEstiloEq,#btnBass{background:transparent;color:var(--lcd-txt);font:inherit;font-size:10px;font-weight:bold;letter-spacing:1px;padding:1px 6px;border-radius:4px;border:1px solid var(--lcd-txt);line-height:1.2;transform:translateY(-3px)}
+#btnEq,#btnEstiloEq{background:transparent;color:var(--lcd-txt);font:inherit;font-size:10px;font-weight:bold;letter-spacing:1px;padding:1px 6px;border-radius:4px;border:1px solid var(--lcd-txt);line-height:1.2;transform:translateY(-3px)}
 .eq{height:70px;display:flex;align-items:flex-end;justify-content:space-between;gap:3px;margin:14px 0 8px;padding:0 2px}
 .eq.oculto{display:none}
 .eq i{flex:1;height:12%;background:var(--lcd-txt);opacity:.95;transition:height .08s linear}
@@ -168,7 +168,6 @@ body.cinta #pagCola{display:flex;flex-direction:column}
 .deck{display:none;padding:14px 16px 8px}
 body.cinta .deck{display:block}
 .carretes{position:relative;height:176px;display:flex;justify-content:center;align-items:center;gap:10px}
-.cinta-tira{position:absolute;left:22%;right:22%;top:50%;height:8px;margin-top:-4px;background:#3a2a1c;border-radius:2px}
 .carrete{width:min(170px,42vw);height:min(170px,42vw);position:relative;z-index:1}
 .carrete svg{width:100%;height:100%;display:block;filter:drop-shadow(0 9px 9px rgba(0,0,0,.35)) drop-shadow(0 2px 2px rgba(0,0,0,.25))}
 .onda{display:block;width:100%;height:80px;margin-top:10px;background:none;border:0;border-radius:0;touch-action:none;cursor:pointer}
@@ -207,7 +206,6 @@ body.cinta .pausa i{background:#1d1d1d}
 .caratula img{width:100%;height:100%;object-fit:cover;display:block}
 .caratula .ph{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:bold;color:rgba(255,255,255,.85)}
 .pc-info{min-width:0;flex:1}
-.pc-cancion{font-size:15px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--acento)}
 .pc-album{font-size:13px;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:6px}
 body.cinta .portada-cola,body.cinta #btnPortada{display:none !important}
 /* Ecualizador: se expande y contrae con la misma animación suave de la portada */
@@ -269,7 +267,7 @@ body.digital footer{border-top:1px solid var(--linea)}
 /* Pantalla de cristal: panel gris carbón, texto blanco y tiempo en dorado */
 body.digital .lcd{background:linear-gradient(160deg,#252a31 0%,#14171b 100%);border:1px solid #30353d;border-radius:22px;box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 10px 24px rgba(0,0,0,.4);padding:14px 16px 12px;font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;color:#f1f1ee}
 body.digital .lcd-fila{font-size:10.5px;letter-spacing:.6px;color:#9aa2ac;font-family:inherit}
-body.digital #btnEq,body.digital #btnBass{border:1px solid #4a505a;border-radius:999px;color:#d9dde2;background:transparent;transform:none;font-family:inherit;padding:2px 9px}
+body.digital #btnEq{border:1px solid #4a505a;border-radius:999px;color:#d9dde2;background:transparent;transform:none;font-family:inherit;padding:2px 9px}
 body.digital #btnEq.activa{background:rgba(255,255,255,.08)}
 body.digital #lcdNum{font-variant-numeric:tabular-nums}
 body.digital #barra{height:3px;background:rgba(255,255,255,.12);border-radius:3px}
@@ -376,7 +374,7 @@ body.digital #modo[data-modo="2"]::after{content:"1";position:absolute;top:9px;r
 body.digital #lista li,body.digital #lista .info{background:transparent !important}
 body.digital #lista li.activa{background:linear-gradient(90deg,rgba(232,192,125,.14),rgba(232,192,125,.03)) !important}
 body.digital 
-/* Ajustes: XBS, lista redonda, repetir con icono por modo, carrusel animado */
+/* Ajustes: lista redonda, repetir con icono por modo, carrusel animado */
 body.digital #btnListasDig{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%;margin-right:0;align-self:center;color:#e6e6e3}
 body.digital #btnListasDig svg{width:20px;height:20px;display:block;flex:none}
 body.digital #btnListasDig.oculto{display:none}
@@ -405,7 +403,9 @@ body.digital .cr-disco{transition:transform 1.1s cubic-bezier(.33,.9,.3,1) .12s}
 body.digital .cr-item.girando .cr-disco{transform:translateX(48px)}
 
 /* ---- Sincronización con la versión web de prueba ---- */
-body.cinta #pagCola .scroll{flex:1;min-height:0;height:auto;overflow-y:auto}
+body.cinta #pagCola .scroll{flex:0 0 auto;height:252px;overflow-y:auto}
+body.cinta #pagCola .scroll{order:1}
+body.cinta #deck{order:2;margin-top:auto}
 body.digital .cr-surco{background:repeating-radial-gradient(circle,#ffffff 0 1px,#e4e5e2 1px 2.4px);box-shadow:inset 0 0 0 2px #f7f7f5,0 2px 8px rgba(0,0,0,.45)}
 body.digital .cr-surco::after{background:radial-gradient(circle,#c9ccd0 0 5px,#f7f7f5 6px)}
 body.discman{--bg:#d3d7dc;--panel:#c3c8ce;--linea:#9aa1a9;--texto:#1d2026;--suave:#4f5660;--acento:#2b2e33;--error:#c0392b;--ctl:#e4e7eb;--lcd-a:#cfd6cf;--lcd-b:#c3cbc4;--lcd-txt:#1a1d22;--lcd-track:rgba(43,46,51,.2);font-family:"Arial Narrow","Liberation Sans Narrow","Roboto Condensed",Arial,Helvetica,sans-serif}
@@ -419,10 +419,6 @@ body.discman .dm-pantalla{display:block}
 #dmArtista{flex:1 1 0}
 #dmAlbum{flex:1 1 0;text-align:right}
 .dm-abajo{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
-.dm-ovalo{display:flex;align-items:center;justify-content:center;width:30px;height:20px;border:2px solid #1a1d22;border-radius:50%;flex:0 0 auto;font-style:normal;font-size:12px;font-weight:bold;line-height:1;color:#1f6fd1}
-.dm-ovalo[data-modo="0"]{display:none}
-.dm-ovalo[data-modo="1"]{background:#1f6fd1;border-color:#1f6fd1}
-.dm-ovalo[data-modo="2"]{border-color:#1f6fd1;color:#1f6fd1}
 #dmEstado,#dmFormato{font-size:15px;font-weight:bold;letter-spacing:.4px;flex:0 0 auto}
 #dmPista{font-size:50px;line-height:1;font-weight:bold;color:#2b2e33;flex:0 0 auto}
 #dmTiempo{font-size:21px;font-weight:bold;flex:0 0 auto}
@@ -446,20 +442,12 @@ body.discman > footer{order:1;margin:10px 10px 16px;position:relative;z-index:3;
 body.discman > main{order:2;margin-top:12px}
 body.discman .lcd{box-shadow:inset 0 3px 8px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.9)}
 body.discman .controles{margin-top:16px}
-body:not(.digital):not(.discman) > header{order:0}
-body:not(.digital):not(.discman) > footer{order:1;position:relative;z-index:3;margin:10px 10px 16px;padding:14px;border:none;border-radius:20px;background:var(--panel);box-shadow:0 8px 16px rgba(0,0,0,.2),0 2px 3px rgba(0,0,0,.15)}
-body:not(.digital):not(.discman) > main{order:2;margin-top:0}
+body:not(.digital):not(.discman) > footer{margin:0 10px 10px;padding:14px;border:none;border-radius:20px;background:var(--panel);box-shadow:0 -3px 10px rgba(0,0,0,.16),0 -1px 2px rgba(0,0,0,.1),inset 0 1px 0 rgba(255,255,255,.5)}
 #lista li{background:var(--bg)}
 body.referencia #lista li.activa{background:var(--lcd-a)}
 body.discman #lista li.activa .nombre{font-weight:bold;color:#2b2e33}
 body.discman #lista li.activa .detalle{font-weight:bold}
-body.cinta footer .deck{padding:4px 0 12px}
-body.cinta footer .onda{margin-top:6px}
-body.digital > header{order:0}
-body.digital > footer{order:1;position:relative;z-index:3;margin:10px 10px 14px;padding:14px;border:1px solid var(--linea);border-radius:20px;background:linear-gradient(180deg,#1f2328 0%,#15181c 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 10px 22px rgba(0,0,0,.5),0 2px 4px rgba(0,0,0,.35)}
-body.digital > .carrusel{order:2}
-body.digital > main{order:3}
-body.digital.en-coleccion > .carrusel{display:none}
+body.digital > footer{margin:10px 10px 12px;padding:14px;border:1px solid var(--linea);border-radius:20px;background:linear-gradient(180deg,#1f2328 0%,#15181c 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 -4px 12px rgba(0,0,0,.45)}
 body.digital #vistaAlbum,body.digital #vistaLista{position:fixed;inset:0;z-index:30}
 body.digital #lista li.activa{background:none !important}
 body.digital #lista li.activa .info{box-shadow:none !important;background:transparent !important}
@@ -486,7 +474,6 @@ body.digital > footer #playPausa{flex:0 0 72px;width:72px;height:72px;max-width:
   </div>
 </header>
 
-<div id="carrusel" class="carrusel"></div>
 <main id="principal">
   <div id="paginas">
 
@@ -503,6 +490,16 @@ body.digital > footer #playPausa{flex:0 0 72px;width:72px;height:72px;max-width:
         </div>
         </div>
       </div>
+      <div id="carrusel" class="carrusel"></div>
+      <div id="deck" class="deck">
+        <div class="carretes">
+          <div id="carreteIzq" class="carrete"></div>
+          <div id="carreteDer" class="carrete"></div>
+        </div>
+        <canvas id="onda" class="onda"></canvas>
+        <div class="deck-info"><span id="deckNombre">SIN CANCIONES</span><span id="deckTiempo">0:00 / 0:00</span></div>
+      </div>
+
       <div class="scroll">
         <ul id="lista"></ul>
         <div id="vacioCola" class="vacio">
@@ -574,7 +571,7 @@ body.digital > footer #playPausa{flex:0 0 72px;width:72px;height:72px;max-width:
 
 <footer>
   <div class="lcd">
-    <div class="lcd-fila"><span id="lcdEstado">STOP</span><div class="eq-botones"><button id="btnEq">ON</button><button id="btnEstiloEq">EQ</button><button id="btnBass">XBS OFF</button></div><span id="lcdNum">--/--</span></div>
+    <div class="lcd-fila"><span id="lcdEstado">STOP</span><div class="eq-botones"><button id="btnEq">ON</button><button id="btnEstiloEq">EQ</button></div><span id="lcdNum">--/--</span></div>
 
     <div id="eqCaja" class="eq-caja"><div class="eq-int"><div id="eq" class="eq"></div></div></div>
 
@@ -598,15 +595,6 @@ body.digital > footer #playPausa{flex:0 0 72px;width:72px;height:72px;max-width:
       </div>
     </div>
   </div>
-
-  <div id="deck" class="deck">
-        <div class="carretes">
-          <div id="carreteIzq" class="carrete"></div>
-          <div id="carreteDer" class="carrete"></div>
-        </div>
-        <canvas id="onda" class="onda"></canvas>
-        <div class="deck-info"><span id="deckNombre">SIN CANCIONES</span><span id="deckTiempo">0:00 / 0:00</span></div>
-      </div>
 
   <div class="controles">
     <button class="ctl" id="modo">REP<br>OFF</button>
@@ -682,7 +670,7 @@ const resultados = $('resultados');
 const SERVIDOR = 'https://deepmusic.local';
 
 /* Reproductor: lo lleva Kotlin (ExoPlayer). Aquí solo se guarda lo que informa y se envían órdenes. */
-let estado = { playing: false, index: -1, position: 0, duration: 0, repeat: 0, shuffle: false, bass: 0 };
+let estado = { playing: false, index: -1, position: 0, duration: 0, repeat: 0, shuffle: false };
 
 /* Puente con la parte nativa (Android). En un navegador no hace nada. */
 function nativo(nombre, ...args) {
@@ -774,10 +762,6 @@ function textoFormato(p) {
 }
 
 /* Pinta la cola después de un momento, para no repintarla por cada canción */
-function pintarColaDiferida() {
-  clearTimeout(pintarDiferido);
-  pintarDiferido = setTimeout(() => { if (!filaArrastrando) pintarCola(); }, 400);
-}
 /* ---------- Tema digital: carrusel de álbumes con el disco del álbum centrado ---------- */
 
 function renderCarrusel() {
@@ -892,16 +876,6 @@ function actualizarCentroCarrusel() {
 }
 
 /* Al soltar el carrusel, el álbum más cercano al centro se centra con suavidad */
-function centrarMasCercanoCarrusel() {
-  const sr = crScroll.getBoundingClientRect(), cx = sr.left + sr.width / 2;
-  let cerca = null, dist = Infinity;
-  for (const el of crTira.children) {
-    const r = el.getBoundingClientRect();
-    const d = Math.abs(r.left + r.width / 2 - cx);
-    if (d < dist) { dist = d; cerca = el; }
-  }
-  if (cerca && dist > 3) centrarCarrusel(cerca, true);
-}
 
 /* Al soltar, si se pasó de una copia a otra, se salta en silencio a la del medio */
 function recentrarCarrusel() {
@@ -1046,20 +1020,6 @@ function comprobarRetornoCarrusel() {
   if (destino) animarCarruselA(xCentroCarrusel(destino));
 }
 setInterval(comprobarRetornoCarrusel, 500);
-
-/* ---------- Graves (XBS): los aplica Kotlin sobre el audio (DynamicsProcessing). Aquí solo se muestra y se elige el nivel ---------- */
-const NOMBRES_XBS = ['OFF', '+1', '+2', '+3', 'CASTOR'];
-let bassNivel = 0;
-const btnBass = $('btnBass');
-function pintarBass() {
-  btnBass.textContent = bassNivel ? 'XBS ' + NOMBRES_XBS[bassNivel] : 'XBS OFF';
-}
-btnBass.onclick = () => {
-  bassNivel = (bassNivel + 1) % NOMBRES_XBS.length;
-  pintarBass();
-  nativo('setBass', bassNivel);
-};
-pintarBass();
 
 /* ---------- Carrusel: ocultar, y carátula de la carpeta que suena ---------- */
 function leerCarruselOculto() {
@@ -1261,7 +1221,6 @@ function limpiarCola() {
 
 function irA(p) {
   paginaActual = p;
-  document.body.classList.toggle('en-coleccion', p !== 'cola');
   paginas.style.transform = p === 'cola' ? 'translateX(0)' : 'translateX(-50%)';
   titulo.textContent = p === 'cola' ? 'Deep Music' : (document.body.classList.contains('digital') ? 'Listas' : 'Colección');
   $('btnListasDig').classList.toggle('oculto', p !== 'cola');
@@ -2366,7 +2325,6 @@ window.onNativeState = e => {
   indice = e.index;
   repetir = e.repeat;
   aleatorio = e.shuffle;
-  if (typeof e.bass === 'number' && e.bass !== bassNivel) { bassNivel = e.bass; pintarBass(); }
   actualizarTodo();
 };
 

@@ -377,12 +377,6 @@ class MainActivity : ComponentActivity() {
             main.post { Biblioteca.guardarListas(this@MainActivity, json) }
         }
 
-        /** Nivel de graves XBS: 0 apagado, 1 a 3, 4 CASTOR */
-        @JavascriptInterface
-        fun setBass(nivel: Int) {
-            main.post { Reproductor.setBass(nivel) }
-        }
-
         /** La página muestra el ecualizador: solo entonces se mide el espectro */
         @JavascriptInterface
         fun setEspectroActivo(activo: Boolean) {

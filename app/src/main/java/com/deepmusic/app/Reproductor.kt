@@ -37,8 +37,6 @@ object Reproductor {
     var indice = -1
     var repetir = 0          // 0 = apagado, 1 = todas, 2 = una
     var aleatorio = false
-    /** Nivel de graves XBS (0 = apagado); lo aplica Graves sobre el audio */
-    var nivelBass = 0
 
     /** Canciones que se van a escuchar, en orden. Son las mismas de la biblioteca (mismos ids). */
     val cola = mutableListOf<Pista>()
@@ -113,7 +111,6 @@ object Reproductor {
         })
 
         restaurar()
-        Graves.aplicar(p.audioSessionId, nivelBass)
     }
 
     fun notificar() {
@@ -174,7 +171,6 @@ object Reproductor {
             .putLong("posicion", p.currentPosition)
             .putInt("repetir", repetir)
             .putBoolean("aleatorio", aleatorio)
-            .putInt("bass", nivelBass)
             .apply()
     }
 
@@ -185,7 +181,6 @@ object Reproductor {
         val prefs = c.getSharedPreferences("reproductor", Context.MODE_PRIVATE)
         repetir = prefs.getInt("repetir", 0)
         aleatorio = prefs.getBoolean("aleatorio", false)
-        nivelBass = prefs.getInt("bass", 0).coerceIn(0, Graves.niveles() - 1)
 
         cola.clear()
         try {
@@ -267,13 +262,6 @@ object Reproductor {
         p.play()
         notificar()
         return true
-    }
-
-    /** Cambia el nivel de graves XBS (0 a 4) y lo recuerda */
-    fun setBass(nivel: Int) {
-        nivelBass = nivel.coerceIn(0, Graves.niveles() - 1)
-        player?.let { Graves.aplicar(it.audioSessionId, nivelBass) }
-        notificar()
     }
 
     /** Play y pausa desde la pantalla, la notificación o los auriculares */
@@ -412,7 +400,6 @@ object Reproductor {
         o.put("duration", if (d > 0) d / 1000.0 else 0.0)
         o.put("repeat", repetir)
         o.put("shuffle", aleatorio)
-        o.put("bass", nivelBass)
         o.put("nombre", pista?.nombre ?: JSONObject.NULL)
         o.put("info", pista?.toJson() ?: JSONObject.NULL)
         o.put("colaTamano", cola.size)
