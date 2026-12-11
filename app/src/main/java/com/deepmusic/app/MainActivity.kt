@@ -79,12 +79,6 @@ class MainActivity : ComponentActivity() {
             enviarEstado()
             enviarCola()
         }
-        // El espectro se envía a la pantalla solo mientras se ve el ecualizador
-        Espectro.alEnviar = { bandas ->
-            web.evaluateJavascript("if (window.onEspectro) onEspectro([${bandas.joinToString(",")}]);", null)
-        }
-        Espectro.iniciar()
-
         // Botón atrás: primero la página cierra lo que tenga abierto (álbum, lista, colección); si no hay nada, sale de la app
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -309,13 +303,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        Espectro.visible = true
         main.post(latido)
     }
 
     override fun onStop() {
         main.removeCallbacks(latido)
-        Espectro.visible = false
         super.onStop()
     }
 
@@ -375,12 +367,6 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun guardarListas(json: String) {
             main.post { Biblioteca.guardarListas(this@MainActivity, json) }
-        }
-
-        /** La página muestra el ecualizador: solo entonces se mide el espectro */
-        @JavascriptInterface
-        fun setEspectroActivo(activo: Boolean) {
-            Espectro.activo = activo
         }
 
         /** Vuelve a leer el almacenamiento (pide el permiso si hace falta) */

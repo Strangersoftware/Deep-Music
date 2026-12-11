@@ -1,7 +1,6 @@
 package com.deepmusic.app
 
 import android.app.NotificationChannel
-import android.content.Context
 import android.app.PendingIntent
 import android.app.NotificationManager
 import android.content.ComponentName
@@ -13,11 +12,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
-import androidx.media3.common.audio.AudioProcessor
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.audio.AudioSink
-import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -50,19 +45,7 @@ class PlaybackService : MediaSessionService() {
 
         // El reproductor se crea una sola vez y se conserva aunque el servicio se detenga
         if (Reproductor.player == null) {
-            // El analizador de Espectro va en la salida de audio: solo mira el sonido, no lo cambia
-            val fabrica = object : DefaultRenderersFactory(this) {
-                override fun buildAudioSink(
-                    context: Context,
-                    enableFloatOutput: Boolean,
-                    enableAudioTrackPlaybackParams: Boolean
-                ): AudioSink? = DefaultAudioSink.Builder(context)
-                    .setEnableFloatOutput(enableFloatOutput)
-                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                    .setAudioProcessors(arrayOf<AudioProcessor>(Espectro.analizador))
-                    .build()
-            }
-            val p = ExoPlayer.Builder(this, fabrica)
+            val p = ExoPlayer.Builder(this)
                 .setHandleAudioBecomingNoisy(true)
                 .build()
             // El foco de audio lo maneja Reproductor, no ExoPlayer

@@ -438,8 +438,8 @@ body.discman .ctl.simbolo{font-size:18px}
 #dmTiempo{height:26px;flex:0 0 auto}
 body.discman{--bg:#e8ebee;--panel:#dde1e6;--linea:#b9bfc6;--ctl:#eef1f4}
 body.discman > header{order:0}
-body.discman > footer{order:2;margin:0 10px 16px;position:relative;z-index:3;padding:14px 14px 16px;border:none;border-radius:20px;background:linear-gradient(180deg,#f8f9fb 0%,#e3e7ec 55%,#d2d8de 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -2px 0 rgba(0,0,0,.05),0 1px 2px rgba(0,0,0,.18),0 10px 20px rgba(0,0,0,.22)}
-body.discman > main{order:1;margin-top:12px}
+body.discman > footer{order:1;margin:10px 10px 16px;position:relative;z-index:3;padding:14px 14px 16px;border:none;border-radius:20px;background:linear-gradient(180deg,#f8f9fb 0%,#e3e7ec 55%,#d2d8de 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -2px 0 rgba(0,0,0,.05),0 1px 2px rgba(0,0,0,.18),0 10px 20px rgba(0,0,0,.22)}
+body.discman > main{order:2;margin-top:12px}
 body.discman .lcd{box-shadow:inset 0 3px 8px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.9)}
 body.discman .controles{margin-top:16px}
 body:not(.digital):not(.discman) > footer{margin:0 10px 10px;padding:14px;border:none;border-radius:20px;background:var(--panel);box-shadow:0 -3px 10px rgba(0,0,0,.16),0 -1px 2px rgba(0,0,0,.1),inset 0 1px 0 rgba(255,255,255,.5)}
@@ -448,7 +448,7 @@ body.referencia #lista li.activa{background:var(--lcd-a)}
 body.discman #lista li.activa .nombre{font-weight:bold;color:#2b2e33}
 body.discman #lista li.activa .detalle{font-weight:bold}
 body.digital > footer{margin:10px 10px 12px;padding:14px;border:1px solid var(--linea);border-radius:20px;background:linear-gradient(180deg,#1f2328 0%,#15181c 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 -4px 12px rgba(0,0,0,.45)}
-body.digital #vistaAlbum,body.digital #vistaLista{position:fixed;inset:0;z-index:30}
+body.digital #vistaAlbum,body.digital #vistaLista,body.discman #vistaAlbum,body.discman #vistaLista{position:fixed;inset:0;z-index:30}
 body.digital #lista li.activa{background:none !important}
 body.digital #lista li.activa .info{box-shadow:none !important;background:transparent !important}
 body.digital > footer .controles{width:100%;box-sizing:border-box;justify-content:space-between;gap:6px;margin-top:14px}
@@ -687,12 +687,12 @@ const audio = {
   get duration() { return estado.duration || 0; }
 };
 
-/* Ecualizador: 20 barras (las mismas bandas que mide Kotlin); con espectro real se mueven con el sonido */
+/* Ecualizador: 20 barras animadas; se mueven solo mientras suena la música */
 for (let k = 0; k < 20; k++) {
   const b = document.createElement('i');
-  b.style.setProperty('--dur', (0.25 + Math.random() * 0.55).toFixed(2) + 's');
+  b.style.setProperty('--dur', (1.1 + Math.random() * 0.9).toFixed(2) + 's');
   b.style.setProperty('--ret', (-Math.random()).toFixed(2) + 's');
-  b.style.setProperty('--max', (35 + Math.random() * 65).toFixed(0) + '%');
+  b.style.setProperty('--max', (28 + Math.random() * 27).toFixed(0) + '%');
   eq.appendChild(b);
 }
 
@@ -888,49 +888,7 @@ function recentrarCarrusel() {
   actualizarCentroCarrusel();
 }
 
-/* ---------- Ecualizador: espectro real que envía Kotlin (Visualizer), con el mismo ajuste de la versión web ---------- */
-
-const barrasEq = [...eq.children];
-let eqEnReposo = false;
-const picoEq = new Float32Array(barrasEq.length).fill(0.15);   // máximo reciente de cada banda
-const alturaEq = new Float32Array(barrasEq.length).fill(0.12); // altura que se muestra
-let espectro = null, espectroHora = 0;
-
-/* Kotlin envía 20 valores (0-255, como el analizador web) unas 30 veces por segundo */
-window.onEspectro = v => { espectro = v; espectroHora = performance.now(); };
-
-let ultimoEq = 0;
-const ultimaAlturaEq = new Float32Array(barrasEq.length).fill(-1);
-function bucleEq(t) {
-  requestAnimationFrame(bucleEq);
-  // Sin ecualizador visible no hay nada que dibujar; y se actualiza unas 20 veces por segundo, no 60
-  if (eqCaja.classList.contains('oculto')) return;
-  if (t - ultimoEq < 50) return;
-  ultimoEq = t;
-  const suena = !!estado.playing && indice >= 0;
-  const real = !!espectro && performance.now() - espectroHora < 800;
-  // Sin espectro real (el dispositivo no lo permite) se usan las barras animadas de respaldo
-  if (eq.classList.contains('sonando') !== (suena && !real)) eq.classList.toggle('sonando', suena && !real);
-  if (!suena || !real) {
-    if (!eqEnReposo) { barrasEq.forEach(b => { b.style.height = '12%'; }); alturaEq.fill(0.12); ultimaAlturaEq.fill(-1); eqEnReposo = true; }
-    return;
-  }
-  eqEnReposo = false;
-  barrasEq.forEach((bar, k) => {
-    const crudo = Math.min(1, Math.max(0, espectro[k] / 255));
-    // Cada banda se compara con su propio máximo reciente: todas se mueven igual, sin que ninguna domine
-    picoEq[k] = Math.max(crudo, picoEq[k] * 0.995, 0.15);
-    const objetivo = Math.min(1, Math.max(0.12, crudo / picoEq[k]));
-    alturaEq[k] = Math.max(objetivo, alturaEq[k] * 0.85);
-    const altura = Math.max(0.12, alturaEq[k]);
-    // Solo se cambia el estilo si la altura cambió de verdad (menos trabajo de dibujo)
-    if (Math.abs(altura - ultimaAlturaEq[k]) > 0.004) {
-      ultimaAlturaEq[k] = altura;
-      bar.style.height = (altura * 100).toFixed(1) + '%';
-    }
-  });
-}
-requestAnimationFrame(bucleEq);
+/* ---------- Ecualizador: barras animadas (solo suenan mientras hay música) ---------- */
 
 /* ---------- La cola sigue la canción que suena ---------- */
 let ultimoIndiceVisto = -2;
@@ -2020,7 +1978,6 @@ $('btnSelLista').onclick = () => {
 
 function aplicarEq(activo) {
   eqCaja.classList.toggle('oculto', !activo);
-  nativo('setEspectroActivo', !!activo);
   btnEq.textContent = activo ? 'ON' : 'OFF';
   btnEq.classList.toggle('activa', activo);
   try { localStorage.setItem('mp3usbEq', activo ? '1' : '0'); } catch (e) { /* sin almacenamiento */ }
@@ -2254,6 +2211,7 @@ function actualizarPortadaCola() {
   const p = indice >= 0 ? cola[indice] : null;
   portadaCola.classList.toggle('abierta', portadaAbierta);
   portadaCola.classList.toggle('sonando', !!p && !audio.paused);
+  eq.classList.toggle('sonando', !!estado.playing && indice >= 0);
   // Con la portada abierta, la pantalla no muestra el nombre de la canción
   lcdCaja.classList.toggle('sin-nombre', portadaAbierta);
   if (!portadaAbierta) return;
